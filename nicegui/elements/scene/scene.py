@@ -49,13 +49,17 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
     from .objects.box import Box as box
     from .objects.capsule import Capsule as capsule
     from .objects.cone import Cone as cone
+    from .objects.cq_assembly import CQAssembly as cq_assembly
+    from .objects.cq_shape import CQShape as cq_shape
     from .objects.curve import Curve as curve
     from .objects.cylinder import Cylinder as cylinder
     from .objects.extrusion import Extrusion as extrusion
+    from .objects.facet_mesh import FacetMesh as facetmesh
     from .objects.gltf import Gltf as gltf
     from .objects.group import Group as group
     from .objects.lathe import Lathe as lathe
     from .objects.line import Line as line
+    from .objects.mesh import Mesh as mesh
     from .objects.plane import Plane as plane
     from .objects.point_cloud import PointCloud as point_cloud
     from .objects.polyline import Polyline as polyline
@@ -90,7 +94,7 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
         """3D Scene
 
         Display a 3D scene using `three.js <https://threejs.org/>`_.
-        It supports basic geometries like boxes, spheres and cylinders, lines and curves, point clouds, texts, textures as well as glTF and STL models.
+        It supports basic geometries like boxes, spheres and cylinders, lines and curves, point clouds, texts, textures, meshes and CadQuery shapes as well as glTF and STL models.
         Objects can be translated, rotated and displayed with different color, opacity or as wireframes.
         They can also be grouped to apply joint movements.
 
