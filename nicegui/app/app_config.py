@@ -8,6 +8,7 @@ from ..language import Language
 @dataclass(kw_only=True, slots=True)
 class AppConfig:
     endpoint_documentation: Literal['none', 'internal', 'page', 'all'] = 'none'
+    strict_csp: bool = False  # send pages with a strict Content Security Policy
     socket_io_js_query_params: dict = field(default_factory=dict)
     socket_io_js_extra_headers: dict = field(default_factory=dict)
     socket_io_js_transports: list[Literal['websocket', 'polling']] = \

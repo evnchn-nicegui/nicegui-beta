@@ -309,7 +309,7 @@ function renderRecursively(elements, id, propsContext) {
     let handler;
     if (event.js_handler) {
       const props = propsContext; // make `props` accessible from inside the event handler
-      handler = eval(event.js_handler);
+      handler = window.evaluateEventHandler?.(event.js_handler, emit, props) ?? eval(event.js_handler);
     } else {
       handler = emit;
     }

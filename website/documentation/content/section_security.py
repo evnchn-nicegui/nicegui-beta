@@ -353,3 +353,24 @@ doc.text('Additional Resources', '''
     6. Apply defense in depth (iframe-blocking headers, input validation)
     7. Keep NiceGUI up to date
 ''')
+
+
+doc.text('Strict Content Security Policy', '''
+    As a second line of defense, you can let the browser refuse scripts which are not part of your page:
+
+    ```python
+    app.config.strict_csp = True
+    ui.run()
+    ```
+
+    Every page is then sent with a `Content-Security-Policy` header without `unsafe-inline` and `unsafe-eval`.
+    If untrusted content slips through with something like `<img src=x onerror=...>`, the browser does not run it.
+
+    - Scripts you add with `ui.add_head_html()` and `ui.add_body_html()` keep working and are fully trusted,
+        so untrusted input must still never get there.
+    - Inline event handlers like `<button onclick="...">` in your own HTML are blocked. Use `.on()` instead.
+    - `await ui.run_javascript()` only returns the value of multiple statements if the code contains a `return`.
+    - Styles, images and connections are not restricted.
+
+    *Added in version 4.3.0*
+''')

@@ -17,6 +17,7 @@ from starlette.background import BackgroundTask
 
 from . import background_tasks, binding, core, helpers, json, storage
 from .awaitable_response import AwaitableResponse
+from .csp import add_strict_csp
 from .dependencies import generate_resources
 from .element import Element
 from .favicon import get_favicon_url
@@ -228,7 +229,7 @@ class Client:
         if html_lang is None:
             # keep Quasar's lang plugin from adding a lang attribute to the html tag when no language is configured
             quasar_config = {**quasar_config, 'lang': {'noHtmlAttrs': True, **quasar_config.get('lang', {})}}
-        return templates.TemplateResponse(
+        response = templates.TemplateResponse(
             request=request,
             name='index.html',
             context={
@@ -263,6 +264,9 @@ class Client:
             status_code=status_code,
             headers={'Cache-Control': 'no-store', 'X-NiceGUI-Content': 'page'},
         )
+        if core.app.config.strict_csp:
+            add_strict_csp(response, prefix)
+        return response
 
     def resolve_title(self) -> str:
         """Return the title of the page."""
