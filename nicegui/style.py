@@ -65,7 +65,7 @@ class Style(ObservableDict[str, str], Generic[T]):
             return
         element = self._element()
         if element is not None:
-            element.update()
+            element._update_changes()  # pylint: disable=protected-access
 
     def __call__(self,
                  add: str | None = None, *,

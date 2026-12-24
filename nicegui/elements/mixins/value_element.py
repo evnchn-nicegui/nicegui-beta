@@ -167,7 +167,7 @@ class ValueElement(Element, Generic[ValueT]):
         with self._props.suspend_updates():
             self._props[self.VALUE_PROP] = self._value_to_model_value(value)
         if self._send_update_on_value_change:
-            self.update()
+            self._update_changes()
         args = ValueChangeEventArguments(sender=self, client=self.client,
                                          value=self._value_to_event_value(value),
                                          previous_value=self._value_to_event_value(previous_value))
@@ -182,6 +182,9 @@ class ValueElement(Element, Generic[ValueT]):
     def _forget_client_value(self) -> None:
         """Send the model value with the next update, even if it still reflects what the client typed."""
         self._client_value = _NO_CLIENT_VALUE
+
+    def _can_client_change_prop(self, name: str) -> bool:
+        return name == self.VALUE_PROP or super()._can_client_change_prop(name)
 
     def _to_dict(self) -> dict[str, Any]:
         dict_ = super()._to_dict()

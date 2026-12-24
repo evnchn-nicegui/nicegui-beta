@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 import weakref
 from collections import deque
 from typing import TYPE_CHECKING, Any
 
-from . import background_tasks, core
+from . import background_tasks, core, json
 from .dependencies import JsComponent
 
 if TYPE_CHECKING:
@@ -38,9 +39,11 @@ class Outbox:
         self._client = weakref.ref(client)
         self.updates: dict[ElementId, Element | Deleted] = {}
         self.messages: deque[Message] = deque()
+        self._outgoing: deque[Message] = deque()  # serialized and ready to be sent
         self.message_history: deque[HistoryEntry] = deque()
         self.next_message_id: int = 0
 
+        self.sent_props: dict[ElementId, dict[str, int]] = {}  # hashes of the large props the client has
         self._loaded_components: set[str] = set()
         self._should_stop = False
         self._enqueue_event = asyncio.Event()
@@ -65,6 +68,7 @@ class Outbox:
         """Enqueue a deletion for the given element."""
         self.client.check_existence()
         self.updates[element.id] = deleted
+        self.forget_sent_props(element)
         self._enqueue_event.set()
 
     def enqueue_message(self, message_type: MessageType, data: Payload, target_id: ClientId) -> None:
@@ -72,6 +76,30 @@ class Outbox:
         self.client.check_existence()
         self.messages.append((target_id, message_type, data))
         self._enqueue_event.set()
+
+    def forget_sent_props(self, element: Element) -> None:
+        """Send all props with the next update of the given element, even if they have not changed."""
+        self.sent_props.pop(element.id, None)
+
+    def serialize(self, element: Element) -> dict[str, Any]:
+        """Serialize an element, but only name large props if the client already has them."""
+        # pylint: disable=protected-access
+        data = element._to_dict()
+        props = data.get('props', {})
+        hashes: dict[str, int] = {}  # NOTE: stays empty for On Air, where the relay might serve an older nicegui.js
+        for key, value in props.items():
+            if value is None or isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) < 100):
+                continue  # sending the value is as cheap as naming the prop
+            if not self.client.on_air and not element._can_client_change_prop(key):
+                with contextlib.suppress(TypeError):  # not serializable to JSON, so let Socket.IO deal with it
+                    hashes[key] = hash(json.dumps(value))
+        sent_hashes = self.sent_props.get(element.id, {})
+        self.sent_props[element.id] = hashes
+        if unchanged_props := [key for key, hash_ in hashes.items() if sent_hashes.get(key) == hash_]:
+            data['unchanged_props'] = unchanged_props
+        if props:
+            data['props'] = {key: value for key, value in props.items() if key not in unchanged_props}
+        return data
 
     async def loop(self) -> None:
         """Send updates and messages to all clients in an endless loop."""
@@ -94,24 +122,23 @@ class Outbox:
 
                 # Keep messages queued by exception handlers with the updates they enqueue.
                 messages, self.messages = self.messages, deque()
-                coros = []
                 failed = False
                 if self.updates:
                     data, js_components, failed = self._serialize_updates()
                     if js_components:
-                        coros.append(self._emit((client.id, 'load_js_components', {
+                        self._outgoing.append((client.id, 'load_js_components', {
                             'components': [{'key': c.key, 'tag': c.tag} for c in js_components],
-                        })))
+                        }))
                         self._loaded_components.update(c.name for c in js_components)
                     if data:
-                        coros.append(self._emit((client.id, 'update', data)))
+                        self._outgoing.append((client.id, 'update', data))
+                self._outgoing.extend(messages)
 
-                coros.extend(self._emit(message) for message in messages)
-
-                for coro in coros:
+                while self._outgoing:
                     try:
-                        await coro
+                        await self._emit(self._outgoing.popleft())
                     except Exception as e:
+                        self.sent_props.clear()  # the client might have missed an update
                         core.app.handle_exception(e)
                 if failed:
                     # Throttle retries queued by exception handlers after sending the rest of the batch.
@@ -132,7 +159,7 @@ class Outbox:
                 data[element_id] = None
                 continue
             try:
-                data[element_id] = element._to_dict()  # pylint: disable=protected-access
+                data[element_id] = self.serialize(element)
             except Exception as e:
                 e.add_note(f'The update of {element.tag} #{element_id} is dropped until the element is updated again.')
                 with self.client.content:  # so that page-level handlers run and handlers have a UI context
@@ -147,19 +174,24 @@ class Outbox:
         client_id, message_type, data = message
         data['_id'] = self.next_message_id
 
-        await core.sio.emit(message_type, data, room=client_id)
-        if core.air is not None and core.air.is_air_target(client_id):
-            await core.air.emit(message_type, data, room=client_id)
+        # NOTE: a rewind can happen while sending, so the message must already be part of the history
+        self.message_history.append((self.next_message_id, time.time(), message))
+        self.next_message_id += 1
+        try:
+            await core.sio.emit(message_type, data, room=client_id)
+            if core.air is not None and core.air.is_air_target(client_id):
+                await core.air.emit(message_type, data, room=client_id)
+        except Exception:
+            if self.message_history and self.message_history[-1][2] is message:
+                self.next_message_id, _, _ = self.message_history.pop()  # don't fail again after every reconnect
+            raise
 
         client = self.client
-        self.message_history.append((self.next_message_id, time.time(), message))
         max_age = core.sio.eio.ping_interval + core.sio.eio.ping_timeout + client.page.resolve_reconnect_timeout()
         while self.message_history and self.message_history[0][1] < time.time() - max_age:
             self.message_history.popleft()
         while len(self.message_history) > core.app.config.message_history_length:
             self.message_history.popleft()
-
-        self.next_message_id += 1
 
     def try_rewind(self, target_message_id: MessageId) -> None:
         """Rewind to the given message ID and discard all messages before it."""
@@ -170,7 +202,7 @@ class Outbox:
         # rewind to the target message ID
         while self.message_history:
             self.next_message_id, _, message = self.message_history.pop()
-            self.messages.appendleft(message)
+            self._outgoing.appendleft(message)  # before newer updates, which can refer to older ones
             if self.next_message_id == target_message_id:
                 self.message_history.clear()
                 self._enqueue_event.set()

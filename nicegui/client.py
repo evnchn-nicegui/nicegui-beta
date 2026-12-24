@@ -210,9 +210,10 @@ class Client:
                 background=BackgroundTask(self.delete),
             )
         self.outbox.updates.clear()
+        self.outbox.sent_props.clear()
         prefix = helpers.get_forwarded_prefix(request) + request.scope.get('root_path', '')
         elements = json.dumps({
-            id: element._to_dict() for id, element in self.elements.items()  # pylint: disable=protected-access
+            id: self.outbox.serialize(element) for id, element in self.elements.items()
         })
         socket_io_js_query_params = {
             **core.app.config.socket_io_js_query_params,

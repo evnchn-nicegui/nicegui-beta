@@ -531,18 +531,18 @@ function createApp(elements, options) {
           msg.components.forEach((c, i) => app.component(c.tag, imports[i].default));
         },
         update: async (msg) => {
-          let eventListenersChanged = false;
+          const remountedElements = {};
           for (const [id, element] of Object.entries(msg)) {
             if (element === null) continue;
             if (!(id in this.elements)) continue;
             if (id === "0") continue; // the layout's event props are refreshed without remounting (see #6248)
             const oldListenerIds = new Set((this.elements[id]?.events || []).map((ev) => ev.listener_id));
             if (element.events?.some((e) => !oldListenerIds.has(e.listener_id))) {
+              remountedElements[id] = this.elements[id];
               delete this.elements[id];
-              eventListenersChanged = true;
             }
           }
-          if (eventListenersChanged) {
+          if (Object.keys(remountedElements).length > 0) {
             logAndEmit("warning", "Event listeners changed after initial definition. Re-rendering affected elements.");
             await this.$nextTick();
           }
@@ -553,6 +553,10 @@ function createApp(elements, options) {
               continue;
             }
             replaceUndefinedAttributes(element);
+            for (const prop of element.unchanged_props ?? []) {
+              element.props[prop] = (this.elements[id] ?? remountedElements[id]).props[prop];
+            }
+            delete element.unchanged_props;
             for (const prop of element.preserved_props ?? []) {
               if (this.elements[id] && prop in this.elements[id].props) {
                 element.props[prop] = this.elements[id].props[prop];

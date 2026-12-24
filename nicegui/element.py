@@ -72,6 +72,7 @@ class Element(Visibility):
         self.slots: dict[str, Slot] = {}
         self.default_slot = self.add_slot('default')
         self._update_method: str | None = None
+        self._is_updating_changes: bool = False
         self._deleted: bool = False
 
         client.elements[self.id] = self
@@ -442,7 +443,7 @@ class Element(Visibility):
             client.next_listener_id += 1
             self._event_listeners[listener.id] = listener
             if not self._props._suspend_count:  # pylint: disable=protected-access
-                self.update()
+                self._update_changes()
         return self
 
     def _handles_event_while_ignoring(self, event_type: str) -> bool:  # pylint: disable=unused-argument
@@ -484,11 +485,31 @@ class Element(Visibility):
     def update(self) -> None:
         """Update the element on the client side.
 
+        This sends all props of the element.
+        When props, classes or style change, NiceGUI updates the element automatically
+        and leaves out large props (lists, dictionaries and long strings) which are still the same (*since version 4.x.0*).
+        Call this method if custom JavaScript has edited such a prop on the client and you want to reset it.
+
         Subclasses can override this to rebuild derived state before calling ``super().update()``.
         """
         if not self._is_safe_to_interact():
             return
+        if not self._is_updating_changes:
+            self.client.outbox.forget_sent_props(self)
         self.client.outbox.enqueue_update(self)
+
+    def _update_changes(self) -> None:
+        """Update the element after a change of its props, classes or style without sending large unchanged props again."""
+        self._is_updating_changes = True
+        try:
+            self.update()
+        finally:
+            self._is_updating_changes = False
+
+    def _can_client_change_prop(self, name: str) -> bool:  # pylint: disable=unused-argument
+        """Return whether the client can change the given prop on its own, so that it needs to be sent with every update."""
+        # NOTE: Update methods pass props to libraries, and slots pass them to templates and to JavaScript handlers of child elements.
+        return self._update_method is not None or any(slot.template is not None or slot.children for slot in self.slots.values())
 
     def run_method(self, name: str, *args: Any, timeout: float = 1) -> AwaitableResponse:
         r"""Run a method on the client side.

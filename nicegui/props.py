@@ -141,7 +141,7 @@ class Props(ObservableDict[str, Any], Generic[T]):
 
         element = self._element()
         if element is not None:
-            element.update()
+            element._update_changes()  # pylint: disable=protected-access
 
     def add_warning(self, prop: str, message: str) -> None:
         """Add a warning message for a prop."""
