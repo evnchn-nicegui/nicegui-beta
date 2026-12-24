@@ -69,10 +69,11 @@ matplotlib = [
 ]
 highcharts = ["nicegui-highcharts>=3.5.0,<4"]
 redis = ["redis>=4.0.0"]
+crdt = ["pycrdt>=0.14.0,<0.15"]
 
 [dependency-groups]
 dev = [
-    "nicegui[altair,anywidget,native,plotly,matplotlib,highcharts,redis]",
+    "nicegui[altair,anywidget,native,plotly,matplotlib,highcharts,redis,crdt]",
     {include-group = "types"},
     {include-group = "website"},
     "autopep8>=1.5.7,<3.0.0",

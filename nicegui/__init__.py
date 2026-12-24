@@ -7,6 +7,7 @@ from .element_filter import ElementFilter
 from .event import Event
 from .nicegui import app
 from .page_arguments import PageArguments
+from .shared_text import SharedText
 from .version import __version__
 
 __all__ = [
@@ -16,6 +17,7 @@ __all__ = [
     'ElementFilter',
     'Event',
     'PageArguments',
+    'SharedText',
     '__version__',
     'app',
     'binding',

@@ -202,4 +202,30 @@ def line_anchors_demo() -> None:
                               lambda anchors: f'"return" is on line {anchors.get("return", "—")}')
 
 
+@doc.demo('Co-Editing', '''
+    Several people can edit the same text at the same time.
+    Create a `SharedText` and pass it to the `share` method of every editor which should take part.
+    Edits are merged while everybody keeps typing, and colored cursors show where the others are.
+    Usually the `SharedText` lives outside of the page function, so that all visitors work on the same text.
+    Here you see two editors side by side.
+
+    The `value` of the editors and of the `SharedText` is always the merged text.
+    Assigning a new value from Python counts as an edit as well, so it does not interrupt anybody.
+
+    This feature requires the "crdt" extra: `pip install nicegui[crdt]`.
+    The text is kept in memory only.
+    If you want to keep it, bind the value to a storage and create the `SharedText` from there after a restart.
+
+    *Added in version 4.3.0*
+''')
+def co_editing_demo() -> None:
+    from nicegui import SharedText
+
+    text = SharedText('Type in both editors!')
+
+    ui.codemirror().share(text, name='Alice').classes('h-32')
+    ui.codemirror().share(text, name='Bob').classes('h-32')
+    ui.label().bind_text_from(text, 'value', lambda value: f'{len(value)} characters')
+
+
 doc.reference(ui.codemirror)

@@ -22,10 +22,11 @@ from .constants import SUPPORTED_LANGUAGES, SUPPORTED_THEMES
 from .decorations import DecorationElement
 from .keybindings import KeyBindingElement
 from .line_anchors import LineAnchorElement
+from .sharing import SharedTextElement
 from .signals import SignalElement
 
 
-class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, SignalElement,
+class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, SignalElement, SharedTextElement,
                  ValueElement[str], DisableableElement,
                  component='codemirror.js',
                  esm={'nicegui-codemirror': 'dist'},
@@ -89,6 +90,9 @@ class CodeMirror(KeyBindingElement, DecorationElement, LineAnchorElement, Signal
         *Since version 3.18.0:*
         Editor signals report the focus, visible line range and geometry,
         and ``reveal_line`` scrolls a given line into view.
+
+        *Since version 4.3.0:*
+        Several people can edit the same text at the same time using the ``share`` method.
 
         :param value: initial value of the editor (default: "");
             like any value assigned later, its line breaks are normalized to LF, so ``value`` can differ from the assigned string

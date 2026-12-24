@@ -142,6 +142,7 @@ export default {
     keymap: Array,
     lineTooltips: Object,
     lineTooltipHtml: Boolean,
+    sharedText: String,
   },
   watch: {
     language(newLanguage) {
@@ -179,6 +180,8 @@ export default {
     };
   },
   beforeUnmount() {
+    this._shared?.destroy();
+    this._unmounted = true;
     if (this.editor) {
       const element = mounted_app.elements[parseHtmlId(this.$el.id)];
       if (element) {
@@ -248,7 +251,7 @@ export default {
       });
     },
     setEditorValueFromProps() {
-      this.setEditorValue(this.value);
+      if (!this.sharedText) this.setEditorValue(this.value); // the value lags behind the edits of a shared text
       // Vue runs the prop watchers before nicegui.js calls this update method, so anchors, tooltips
       // and decorations sent together with a new value would otherwise be applied to the old document.
       if (this._anchorsPending) {
@@ -285,9 +288,37 @@ export default {
       this.emitting = true;
     },
     setDisabled(disabled) {
+      if (this.sharedText && !this._shared?.connected) disabled = true; // edits would get lost before the first sync
       this.editor.dispatch({
         effects: this.editableConfig.reconfigure(this.editableStates[!disabled]),
       });
+    },
+    async joinSharedText() {
+      const { SharedText } = await CM.loadSharedText();
+      if (this._unmounted) return;
+      this._shared = new SharedText(this.sharedText, this.$el.id, this.$emit);
+    },
+    // The following methods are called by the server.
+    syncSharedText(update, state, presences) {
+      if (!this._shared) return;
+      const isFirstSync = !this._shared.connected;
+      this._shared.sync(update, state, presences);
+      if (!isFirstSync) return;
+      this.setEditorValue(this._shared.text.toString());
+      this.editor.dispatch({ effects: this.sharedTextConfig.reconfigure(this._shared.extension()) });
+      this.setDisabled(this.disable);
+    },
+    requestSharedSync() {
+      this._shared?.requestSync();
+    },
+    applySharedUpdate(update) {
+      this._shared?.applyUpdate(update);
+    },
+    applySharedPresence(presence) {
+      this._shared?.applyPresence(presence);
+    },
+    removeSharedPresence(id) {
+      this._shared?.removePresence(id);
     },
     setLineWrapping(wrap) {
       this.editor.dispatch({
@@ -529,7 +560,7 @@ export default {
         class {
           update(update) {
             if (!update.docChanged) return;
-            if (!self.emitting) return;
+            if (!self.emitting || self.sharedText) return;
             self.$emit("update:value", update.changes);
           }
         },
@@ -666,6 +697,7 @@ export default {
       });
 
       const extensions = [
+        this.sharedTextConfig.of([]), // comes first so that its undo history replaces the one of basicSetup
         CM.basicSetup,
         changeSender,
         anchorTracker,
@@ -712,6 +744,7 @@ export default {
     this.editableStates = { true: CM.EditorView.editable.of(true), false: CM.EditorView.editable.of(false) };
     this.lineWrappingConfig = new CM.Compartment();
     this.userKeymapConfig = new CM.Compartment();
+    this.sharedTextConfig = new CM.Compartment();
 
     const extensions = this.setupExtensions();
 
@@ -735,5 +768,6 @@ export default {
     }
     this.setLineTooltips(this.lineTooltips);
     this.validateUserKeymap();
+    if (this.sharedText) this.joinSharedText();
   },
 };
