@@ -1,14 +1,17 @@
+import asyncio
 import copy
+import functools
 import gc
 import math
 import pickle
 import weakref
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from selenium.webdriver.common.keys import Keys
 
-from nicegui import binding, ui
+from nicegui import background_tasks, binding, ui
 from nicegui.elements.sortable import Sortable
 from nicegui.events import ValueChangeEventArguments
 from nicegui.testing import Screen, User
@@ -589,3 +592,455 @@ def test_bindable_property_with_custom_attribute_name(nicegui_reset_globals) -> 
 
     model.value = 2
     assert target.value == 2
+
+
+@binding.bindable_dataclass
+class Order:
+    price: float = 10
+    quantity: int = 2
+    discount: int = 0
+
+
+def test_computed(nicegui_reset_globals) -> None:
+    order = Order()
+    subtotal = binding.computed(lambda: order.price * order.quantity)
+    total = binding.computed(lambda: subtotal.value - order.discount)
+    assert total.value == 20
+
+    order.price = 15
+    order.discount = 5
+    assert total.value == 25
+
+    with pytest.raises(AttributeError, match='read-only'):
+        total.value = 0
+
+
+async def test_binding_ui_elements_to_computed(user: User):
+    evaluations = 0
+
+    @ui.page('/')
+    def page():
+        name = ui.input('Name')
+        agree = ui.checkbox('Agree')
+
+        @binding.computed
+        def is_ready() -> bool:
+            nonlocal evaluations
+            evaluations += 1
+            return bool(name.value) and agree.value
+
+        ui.button('Submit').bind_enabled_from(is_ready, 'value')
+
+    await user.open('/')
+    button = user.find(ui.button).elements.pop()
+    assert not button.enabled
+
+    user.find('Name').type('Alice')
+    user.find('Agree').click()
+    assert button.enabled
+    assert not binding.active_links
+
+    name = user.find(ui.input).elements.pop()
+    name.client.delete()
+    evaluations = 0
+    name.value = 'Bob'
+    assert evaluations == 0, 'nobody is interested in the computed value anymore'
+
+
+def test_diamond_dependency_is_updated_once(nicegui_reset_globals) -> None:
+    order = Order()
+    double = binding.computed(lambda: order.price * 2)
+    triple = binding.computed(lambda: order.price * 3)
+    seen = []
+    binding.effect(lambda: seen.append((double.value, triple.value)))
+    order.price = 20
+    assert seen == [(20, 30), (40, 60)]
+
+
+def test_effect_sees_consistent_bindings_and_change_handlers(nicegui_reset_globals) -> None:
+    class Source:
+        value = binding.BindableProperty(on_change=lambda sender, value: setattr(sender, 'square', value ** 2))
+        square = binding.BindableProperty()
+
+        def __init__(self) -> None:
+            self.value = 1
+            self.square = 1
+
+    source = Source()
+    target = Order()
+    binding.bind_to(source, 'value', target, 'price')
+    double = binding.computed(lambda: source.value * 2)
+    binding.bind_to(double, 'value', target, 'quantity')
+    seen = []
+    binding.effect(lambda: seen.append((source.value, source.square, target.price, target.quantity)))
+    source.value = 3
+    assert seen == [(1, 1, 1, 2), (3, 9, 3, 6)]
+
+
+def test_batch(nicegui_reset_globals) -> None:
+    order = Order()
+    subtotal = binding.computed(lambda: order.price * order.quantity)
+    seen = []
+    binding.effect(lambda: seen.append(subtotal.value))
+    with binding.batch():
+        order.price = 5
+        order.quantity = 3
+        assert subtotal.value == 15, 'reading a computed value is always up to date'
+        assert seen == [20]
+    assert seen == [20, 15]
+
+
+def test_effect_only_runs_if_its_sources_change(nicegui_reset_globals) -> None:
+    order = Order()
+    is_expensive = binding.computed(lambda: order.price > 50)
+    seen = []
+    binding.effect(lambda: seen.append(order.discount if is_expensive.value else None))
+    order.price = 20  # does not change the computed value
+    order.discount = 5  # has not been read yet
+    assert seen == [None]
+    order.price = 100
+    order.discount = 10
+    assert seen == [None, 5, 10]
+    order.price = 20
+    order.discount = 15  # is not read anymore
+    assert seen == [None, 5, 10, None]
+
+
+def test_effect_reading_a_computed_value_it_has_created(nicegui_reset_globals) -> None:
+    order = Order()
+    seen = []
+    binding.effect(lambda: seen.append(binding.computed(lambda: order.price * 2).value))
+    order.price = 20
+    assert seen == [20, 40]
+
+
+def test_effect_changing_its_own_source(nicegui_reset_globals, caplog: pytest.LogCaptureFixture) -> None:
+    order = Order()
+
+    def limit_quantity() -> None:
+        if order.quantity > 5:
+            order.quantity -= 1
+
+    binding.effect(limit_quantity)
+    order.quantity = 10
+    assert order.quantity == 5
+
+    @binding.effect
+    def never_settle() -> None:
+        order.price += 1
+
+    assert len(caplog.records) == 1 and 'does not settle' in caplog.records[0].message
+    never_settle.dispose()
+    order.quantity = 8
+    assert order.quantity == 5
+
+
+async def test_async_effect_changing_its_own_source(user: User, caplog: pytest.LogCaptureFixture):
+    order = Order()
+    runs = 0
+
+    @ui.page('/')
+    def page():
+        @binding.effect
+        async def never_settle() -> None:
+            nonlocal runs
+            runs += 1
+            await asyncio.sleep(0)
+            order.price += 1
+
+    await user.open('/')
+    for _ in range(100):
+        await asyncio.sleep(0.05)
+        if caplog.records:
+            break
+    assert len(caplog.records) == 1 and 'does not settle' in caplog.records[0].message
+    caplog.clear()
+    runs_until_error = runs
+    await asyncio.sleep(0.05)
+    assert runs == runs_until_error
+
+
+def test_untracked(nicegui_reset_globals) -> None:
+    order = Order()
+    seen = []
+
+    def update() -> None:
+        with binding.untracked():
+            quantity = order.quantity
+        seen.append((order.price, quantity))
+
+    binding.effect(update)
+    order.quantity = 3
+    order.price = 20
+    assert seen == [(10, 2), (20, 3)]
+
+
+def test_long_chain_of_computed_values(nicegui_reset_globals) -> None:
+    order = Order()
+    chain = [binding.computed(lambda: order.price)]
+    for _ in range(2000):
+        chain.append(binding.computed(functools.partial(lambda previous: previous.value + 1, chain[-1])))
+    order.price = 0
+    assert chain[-1].value == 2000
+
+
+def test_exception_in_computed(nicegui_reset_globals, caplog: pytest.LogCaptureFixture) -> None:
+    order = Order()
+    ratio = binding.computed(lambda: order.price / order.quantity)
+    seen = []
+    binding.effect(lambda: seen.append(ratio.value))
+    order.quantity = 0  # does not raise, because this line is not to blame
+    assert [record.message for record in caplog.records] == ['division by zero']
+    with pytest.raises(ZeroDivisionError):
+        _ = ratio.value
+    order.quantity = 2
+    assert ratio.value == 5
+    assert seen == [5, 5]
+
+
+@pytest.mark.parametrize('deletion_method', ['clear', 'delete', 'client'])
+async def test_effect_ends_with_its_ui_element(user: User, deletion_method: str):
+    order = Order()
+    seen = []
+    references: list[weakref.ref] = []
+
+    @ui.page('/')
+    def page():
+        with ui.column().mark('container'):
+            model = Order()
+            subtotal = binding.computed(lambda: model.price * order.quantity)
+            references.extend([weakref.ref(model), weakref.ref(subtotal)])
+            ui.label().bind_text_from(subtotal, 'value')
+            binding.effect(lambda: seen.append(subtotal.value))
+
+    await user.open('/')
+    assert seen == [20]
+    order.quantity = 3
+    assert seen == [20, 30]
+    await user.should_see('30')
+
+    container = user.find('container').elements.pop()
+    if deletion_method == 'clear':
+        container.clear()
+    elif deletion_method == 'delete':
+        container.delete()
+    else:
+        container.client.delete()
+    order.quantity = 4
+    assert seen == [20, 30]
+    del container
+    gc.collect()
+    assert [reference() for reference in references] == [None, None]
+
+
+async def test_effect_belongs_to_the_client_that_created_it(user: User, create_user):
+    order = Order()
+
+    @ui.page('/')
+    def page():
+        binding.effect(lambda: ui.notify(f'Price: {order.price}'))
+        ui.button('Increase', on_click=lambda: setattr(order, 'price', order.price + 1))
+
+    other = create_user()
+    await user.open('/')
+    await other.open('/')
+    user.find('Increase').click()
+    assert user.notify.messages == ['Price: 10', 'Price: 11']
+    assert other.notify.messages == ['Price: 10', 'Price: 11']
+
+
+@pytest.mark.parametrize('inside_container', [False, True])
+async def test_effect_creating_ui_elements(user: User, inside_container: bool):
+    order = Order()
+    runs = 0
+
+    @ui.page('/')
+    def page():
+        image = ui.interactive_image()
+        container = ui.column()
+
+        def show_inputs() -> None:
+            nonlocal runs
+            runs += 1
+            image.add_layer().content += '<circle />'
+            container.clear()
+            with container:
+                ui.toggle(['A', 'B'], value='A')
+                for i in range(order.quantity):
+                    ui.number(f'Price {i}').bind_value(order, 'price')
+
+        with container if inside_container else ui.row():
+            binding.effect(show_inputs)
+
+    await user.open('/')
+    await user.should_see('Price 1')
+    # neither the new elements nor their bindings trigger the effect
+    user.find('Price 1').type('5')
+    user.find(ui.toggle).elements.pop().value = 'B'
+    user.find(ui.interactive_image).elements.pop().source = 'image.png'
+    assert runs == 1
+    order.quantity = 3
+    await user.should_see('Price 2')
+    assert runs == 2
+
+
+async def test_effect_updating_a_dependent_select(user: User):
+    cities = {'Germany': ['Berlin', 'Bonn'], 'Iceland': ['Reykjavik', 'Akureyri']}
+
+    @ui.page('/')
+    def page():
+        country = ui.select(list(cities), value='Germany').mark('country')
+        city = ui.select(cities['Germany']).mark('city')
+
+        @binding.effect
+        def update_city() -> None:
+            options = cities[country.value]
+            city.set_options(options, value=options[0])
+
+    await user.open('/')
+    city = user.find(kind=ui.select, marker='city').elements.pop()
+    user.find('city').click()
+    user.find('Bonn').click()
+    assert city.value == 'Bonn', 'the effect must not run again and reset the selection'
+    user.find('country').click()
+    user.find('Iceland').click()
+    assert city.value == 'Reykjavik'
+
+
+def _add_step(stepper: ui.stepper) -> None:
+    with stepper:
+        ui.step('A')
+
+
+def _add_slide(carousel: ui.carousel) -> None:
+    with carousel:
+        ui.carousel_slide('A')
+
+
+@pytest.mark.parametrize('create, modify, new_value', [
+    pytest.param(lambda: ui.radio(['A', 'B']), lambda e: e.set_options(['B', 'C']), 'C', id='options'),
+    pytest.param(lambda: ui.number(value=1), lambda e: setattr(e, 'max', 10), 2, id='number.max'),
+    pytest.param(lambda: ui.number(value=1), lambda e: setattr(e, 'format', '%.2f'), 2, id='number.format'),
+    pytest.param(lambda: ui.slider(min=0, max=5, value=1), lambda e: setattr(e, 'min', 1), 2, id='slider.min'),
+    pytest.param(lambda: ui.slider(min=0, max=5, value=1), lambda e: setattr(e, 'max', 10), 2, id='slider.max'),
+    pytest.param(ui.input, lambda e: setattr(e, 'validation', {
+                 'Too long': lambda v: len(v) < 3}), 'x', id='validation'),
+    pytest.param(ui.color_input, lambda e: e.open_picker(), '#fff', id='open_picker'),
+    pytest.param(ui.menu, lambda e: e.toggle(), False, id='menu'),
+    pytest.param(ui.dropdown_button, lambda e: e.toggle(), False, id='dropdown_button'),
+    pytest.param(lambda: ui.fab('add'), lambda e: e.toggle(), False, id='fab'),
+    pytest.param(lambda: ui.header(value=False), lambda e: e.toggle(), False, id='header'),
+    pytest.param(lambda: ui.footer(value=False), lambda e: e.toggle(), False, id='footer'),
+    pytest.param(lambda: ui.left_drawer(value=False), lambda e: e.toggle(), False, id='drawer'),
+    pytest.param(lambda: ui.dark_mode(False), lambda e: e.toggle(), False, id='dark_mode'),
+    pytest.param(ui.fullscreen, lambda e: e.toggle(), False, id='fullscreen'),
+    pytest.param(ui.stepper, _add_step, 'B', id='step'),
+    pytest.param(ui.carousel, _add_slide, 'B', id='slide'),
+])
+async def test_effect_does_not_depend_on_elements_it_modifies(user: User, caplog: pytest.LogCaptureFixture,
+                                                              create: Callable, modify: Callable, new_value: Any):
+    order = Order()
+    runs = 0
+    element: Any = None
+
+    @ui.page('/')
+    def page():
+        nonlocal element
+        element = create()
+
+        @binding.effect
+        def update() -> None:
+            nonlocal runs
+            runs += 1
+            _ = order.price
+            modify(element)
+
+    await user.open('/')
+    assert element.value != new_value
+    element.value = new_value
+    assert runs == 1
+    assert not caplog.records
+
+
+async def test_async_effect(user: User):
+    order = Order()
+    started = []
+    cancelled = []
+
+    @ui.page('/')
+    def page():
+        label = ui.label()
+
+        @binding.effect
+        async def update() -> None:
+            price = order.price
+            started.append(price)
+            try:
+                await asyncio.sleep(0.1)
+            except asyncio.CancelledError:
+                cancelled.append(price)
+                raise
+            label.text = f'{price * order.quantity} EUR'
+            ui.notify('Updated')
+
+    await user.open('/')
+    await user.should_see('20 EUR')
+    await user.should_see('Updated')
+
+    order.quantity = 3  # has been read after awaiting
+    await user.should_see('30 EUR')
+
+    order.price = 20
+    await asyncio.sleep(0.05)
+    order.price = 30
+    await user.should_see('90 EUR')
+    assert started == [10, 10, 20, 30]
+    assert cancelled == [20]
+
+    order.price = 40
+    await asyncio.sleep(0.05)
+    user.find(ui.label).elements.pop().client.delete()
+    await asyncio.sleep(0.05)
+    assert cancelled == [20, 40]
+    order.price = 50
+    await asyncio.sleep(0.05)
+    assert started == [10, 10, 20, 30, 40]
+
+
+async def test_effect_does_not_track_its_background_tasks(user: User):
+    order = Order()
+    prices = []
+
+    async def store_price() -> None:
+        prices.append(order.price)
+
+    @ui.page('/')
+    def page():
+        @binding.effect
+        def update() -> None:
+            _ = order.quantity
+            background_tasks.create(store_price())
+
+    await user.open('/')
+    await asyncio.sleep(0.05)
+    order.price = 20
+    await asyncio.sleep(0.05)
+    assert prices == [10]
+    order.quantity = 3
+    await asyncio.sleep(0.05)
+    assert prices == [10, 20]
+
+
+@pytest.mark.parametrize('wrap', [False, True], ids=['async', 'lambda'])
+def test_async_computed_is_rejected(nicegui_reset_globals, wrap: bool) -> None:
+    async def load() -> int:
+        return 42
+
+    with pytest.raises(TypeError, match='synchronous function'):
+        binding.computed((lambda: load()) if wrap else load)  # pylint: disable=unnecessary-lambda
+
+
+def test_warning_about_missing_dependencies(nicegui_reset_globals, caplog: pytest.LogCaptureFixture) -> None:
+    data = {'price': 10}
+    binding.effect(lambda: data['price'])
+    assert len(caplog.records) == 1 and 'has not read any bindable property' in caplog.records[0].message

@@ -2,6 +2,7 @@ import re
 from colorsys import rgb_to_yiq
 from typing import Any, Self
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .button import Button as button
@@ -46,6 +47,7 @@ class ColorInput(LabelElement, ValueElement[str], DisableableElement):
         self.preview = preview
         self._update_preview()
 
+    @untracked()
     def open_picker(self) -> Self:
         """Open the color picker"""
         if self.value:

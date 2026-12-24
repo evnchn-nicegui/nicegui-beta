@@ -1,6 +1,7 @@
 import math
 from typing import Any
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .mixins.disableable_element import DisableableElement
@@ -129,6 +130,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
         return self._format
 
     @format.setter
+    @untracked()
     def format(self, value: str | None) -> None:
         if self._format == value:
             return
@@ -142,6 +144,7 @@ class Number(LabelElement, ValidationElement[float | None], DisableableElement):
             return False
         return self.value < self.min or self.value > self.max  # False for NaN, which has nothing to clamp
 
+    @untracked()
     def sanitize(self) -> None:
         """Sanitize the current value to be within the allowed limits."""
         if self.value is None:

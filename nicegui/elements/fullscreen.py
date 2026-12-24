@@ -1,5 +1,6 @@
 from typing import Any, Self
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import GenericEventArguments, Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
@@ -54,6 +55,7 @@ class Fullscreen(ValueElement[bool], component='fullscreen.js'):
         self.value = False
         return self
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle fullscreen mode."""
         self.value = not self.value

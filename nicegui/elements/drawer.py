@@ -1,5 +1,6 @@
 from typing import Any, Literal, Self
 
+from ..binding import untracked
 from ..context import context
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..helpers import require_top_level_layout
@@ -62,6 +63,7 @@ class Drawer(ValueElement[bool | None], default_classes='nicegui-drawer'):
                 )
             self.client.on_connect(_request_value)
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the drawer"""
         if self.value is None:

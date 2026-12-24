@@ -1,5 +1,6 @@
 from typing import Literal, Self
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..events import ClickEventArguments, Handler, handle_event
 from .mixins.color_elements import BackgroundColorElement
@@ -45,6 +46,7 @@ class Fab(ValueElement[bool], LabelElement, IconElement, BackgroundColorElement,
         self.value = False
         return self
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the FAB."""
         self.value = not self.value

@@ -1,5 +1,6 @@
 from typing import cast
 
+from ..binding import untracked
 from ..context import context
 from .mixins.disableable_element import DisableableElement
 from .mixins.value_element import ValueElement
@@ -19,8 +20,9 @@ class CarouselSlide(DisableableElement, default_classes='nicegui-carousel-slide'
         self.carousel = cast(ValueElement, context.slot.parent)
         name = name or f'slide_{len(self.carousel.default_slot.children)}'
         self._props['name'] = name
-        if self.carousel.value is None:
-            self.carousel.value = name
+        with untracked():
+            if self.carousel.value is None:
+                self.carousel.value = name
 
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         shown = self.carousel.props.get('model-value') == self._props['name']

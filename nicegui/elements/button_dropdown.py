@@ -1,5 +1,6 @@
 from typing import Self
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import ClickEventArguments, Handler, ValueChangeEventArguments, handle_event
 from .mixins.color_elements import BackgroundColorElement
@@ -70,6 +71,7 @@ class DropdownButton(IconElement, TextElement, DisableableElement, BackgroundCol
         self.value = False
         return self
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the dropdown."""
         self.value = not self.value

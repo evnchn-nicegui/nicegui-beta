@@ -544,6 +544,7 @@ class Element(Visibility):
     def clear(self) -> Self:
         """Remove all child elements."""
         self.client.remove_elements(self.descendants())
+        binding.dispose_effects(self, keep_current=True)  # because an effect might want to re-create its own elements
         for slot in self.slots.values():
             slot.children.clear()
         self.update()

@@ -1,3 +1,5 @@
+import asyncio
+
 from nicegui import ui
 
 from . import doc
@@ -210,6 +212,72 @@ def bindable_dataclass():
     ui.slider(min=1, max=3).bind_value(demo, 'number')
     ui.toggle({1: 'A', 2: 'B', 3: 'C'}).bind_value(demo, 'number')
     ui.number(min=1, max=3).bind_value(demo, 'number')
+
+
+@doc.demo('Computed values', '''
+    A computed value is derived from any number of bindable properties.
+    The function passed to `binding.computed` can read fields of a bindable dataclass, values of UI elements or other computed values.
+    There is no need to declare these dependencies.
+    They are detected automatically and can be different each time the function is called.
+
+    The result is a bindable property called `value`.
+    It is updated exactly once when a property changes, even if it depends on that property in multiple ways.
+    To change multiple properties at once, use the `binding.batch()` context manager.
+
+    Note that changes of dictionaries, lists and regular attributes cannot be detected.
+    For the same reason, assign a new list to a bindable property instead of appending to an existing one.
+
+    *Added in version 4.3.0*
+''')
+def computed_values():
+    from nicegui import binding
+
+    @binding.bindable_dataclass
+    class Order:
+        price: float = 25
+        quantity: int = 2
+
+    order = Order()
+    total = binding.computed(lambda: order.price * order.quantity)
+
+    ui.number('Price').bind_value(order, 'price')
+    ui.slider(min=0, max=10).bind_value(order, 'quantity')
+    ui.label().bind_text_from(total, 'value', lambda value: f'Total: {value}')
+    is_empty = binding.computed(lambda: total.value == 0)
+    ui.label('Your cart is empty.').bind_visibility_from(is_empty, 'value')
+
+
+@doc.demo('Effects', '''
+    An effect is a function that runs immediately and whenever one of the bindable properties it has read changes.
+    Use it for everything that goes beyond updating a single property, like re-creating elements or loading data.
+
+    The function can be asynchronous.
+    If a property changes while it is still running, it is cancelled and started again.
+    So the slow search in this demo never shows an outdated result.
+    Note that the cleanup code of the cancelled call, e.g. in a `finally` block, can run after the new call has started.
+
+    Modifying a UI element, e.g. via `set_options`, does not make the effect depend on it.
+    To read a property without depending on it, use the `binding.untracked()` context manager.
+
+    An effect stops when the UI element in whose context it has been created is deleted, e.g. because the client disconnects.
+    Outside of any UI context it runs until calling its `dispose()` method.
+
+    *Added in version 4.3.0*
+''')
+def effects():
+    # import asyncio
+    from nicegui import binding
+
+    query = ui.input('Search', value='a')
+    result = ui.label()
+
+    @binding.effect
+    async def search():
+        text = query.value
+        result.text = 'Searching...'
+        await asyncio.sleep(1)
+        fruits = ['Apple', 'Banana', 'Cherry', 'Orange']
+        result.text = ', '.join(f for f in fruits if text.lower() in f.lower())
 
 
 @doc.demo('Form with a file upload', '''

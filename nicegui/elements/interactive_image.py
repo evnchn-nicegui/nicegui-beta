@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Self, cast
 
 from .. import optional_features
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import GenericEventArguments, Handler, MouseEventArguments, handle_event
 from ..logging import log
@@ -111,6 +112,7 @@ class InteractiveImage(SourceElement, ContentElement,
             return
         self._props['t'] = time.time()
 
+    @untracked()
     def add_layer(self, *, content: str = '') -> InteractiveImageLayer:
         """Add a new layer with its own content.
 

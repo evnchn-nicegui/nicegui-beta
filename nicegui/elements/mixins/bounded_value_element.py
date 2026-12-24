@@ -1,5 +1,6 @@
 from typing import Any, Generic, TypeVar
 
+from ...binding import untracked
 from ...events import ValueT
 from .value_element import ValueElement
 
@@ -29,6 +30,7 @@ class BoundedValueElement(ValueElement[ValueT], Generic[ValueT, BoundT]):
         return self._bounds[0]
 
     @min.setter
+    @untracked()
     def min(self, value: BoundT) -> None:
         lower, upper = self._bounds
         if lower != value:
@@ -41,6 +43,7 @@ class BoundedValueElement(ValueElement[ValueT], Generic[ValueT, BoundT]):
         return self._bounds[1]
 
     @max.setter
+    @untracked()
     def max(self, value: BoundT) -> None:
         lower, upper = self._bounds
         if upper != value:

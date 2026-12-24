@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, cast
 
+from ..binding import untracked
 from ..context import context
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from .mixins.disableable_element import DisableableElement
@@ -26,10 +27,11 @@ class Step(IconElement, DisableableElement, default_classes='nicegui-step'):
         self._props['name'] = name
         self._props['title'] = title if title is not None else name
         self.stepper = cast('Stepper', context.slot.parent)
-        if self.stepper.value is None:
-            self.stepper.value = name
-        elif self.stepper.props['model-value'] == name:
-            self.stepper._update_done_steps()  # pylint: disable=protected-access
+        with untracked():
+            if self.stepper.value is None:
+                self.stepper.value = name
+            elif self.stepper.props['model-value'] == name:
+                self.stepper._update_done_steps()  # pylint: disable=protected-access
 
     def _is_visible_for_filter(self, slot: str | None = None) -> bool:
         active = self.stepper.props.get('model-value') == self._props['name']

@@ -1,5 +1,6 @@
 from typing import Self
 
+from ...binding import untracked
 from .value_element import ValueElement
 
 
@@ -15,6 +16,7 @@ class OpenableElement(ValueElement[bool]):
         self.value = False
         return self
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the element."""
         self.value = not self.value

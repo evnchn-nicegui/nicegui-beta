@@ -1,5 +1,6 @@
 from typing import Self
 
+from ..binding import untracked
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
@@ -35,6 +36,7 @@ class DarkMode(ValueElement[bool | None], component='dark_mode.js'):
         self.value = False
         return self
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle dark mode.
 

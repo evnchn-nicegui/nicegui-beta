@@ -1,6 +1,7 @@
 from collections import deque
 from typing import Any, Self
 
+from ..binding import untracked
 from ..events import Handler, ValueChangeEventArguments
 from .mixins.value_element import ValueElement
 
@@ -88,6 +89,7 @@ class ChoiceElement(ValueElement[Any]):
         except ValueError:
             return None
 
+    @untracked()
     def _update_options(self) -> None:
         before_value = self.value
         self._props['options'] = [

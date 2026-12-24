@@ -1,5 +1,6 @@
 from typing import Self
 
+from ..binding import untracked
 from ..context import context
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..helpers import require_top_level_layout
@@ -47,6 +48,7 @@ class Header(ValueElement[bool], component='header.js', default_classes='nicegui
 
         self.move(target_index=0)
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the header"""
         self.value = not self.value

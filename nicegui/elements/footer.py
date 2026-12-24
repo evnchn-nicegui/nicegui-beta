@@ -1,5 +1,6 @@
 from typing import Self
 
+from ..binding import untracked
 from ..context import context
 from ..defaults import DEFAULT_PROP, DEFAULT_PROPS, resolve_defaults
 from ..helpers import require_top_level_layout
@@ -44,6 +45,7 @@ class Footer(ValueElement[bool], default_classes='nicegui-footer'):
 
         self.move(target_index=-1)
 
+    @untracked()
     def toggle(self) -> Self:
         """Toggle the footer"""
         self.value = not self.value

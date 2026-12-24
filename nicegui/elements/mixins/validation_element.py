@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable, Iterator, Mapping
 from typing import Any, Self, TypeAlias, cast
 
 from ... import background_tasks, helpers
+from ...binding import untracked
 from ...events import ValueT
 from .value_element import ValueElement
 
@@ -27,6 +28,7 @@ class ValidationElement(ValueElement[ValueT]):
         return self._validation
 
     @validation.setter
+    @untracked()
     def validation(self, validation: ValidationFunction[ValueT] | ValidationDict[ValueT] | None) -> None:
         """Set the validation function or dictionary of validation functions.
 
