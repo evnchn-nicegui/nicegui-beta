@@ -254,7 +254,11 @@ class Scene(CancelableWaitElement, component='scene.js', esm={'nicegui-scene': '
 
         Sending them individually would emit thousands of frames for a large scene
         and evict the message history other clients need for reconnecting.
+        Nested contexts join the outermost one.
         """
+        if self._batched_calls is not None:
+            yield
+            return
         calls: list[list[Any]] = []
         self._batched_calls = calls
         try:

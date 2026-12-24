@@ -203,6 +203,35 @@ def point_clouds() -> None:
         .on_value_change(lambda e: point_cloud.set_points(*generate_data(e.value)))
 
 
+@doc.demo('Meshes and CAD geometry', '''
+    You can display custom geometry given by vertices and triangles, e.g. from a [trimesh](https://trimesh.org/) object.
+    While ``mesh`` creates a single object, ``facetmesh`` groups the triangles into facets.
+    Each facet is an object of its own, so you can find out which one has been clicked and change its color.
+
+    If you have [CadQuery](https://cadquery.readthedocs.io/) installed,
+    you can use ``cq_shape`` to display a CadQuery shape and ``cq_assembly`` to display an assembly.
+
+    *Added in version 4.3.0*
+''')
+def meshes() -> None:
+    from nicegui import events
+
+    vertices = [[0, 0, 0], [3, 0, 0], [3, 2, 0], [0, 2, 0], [0, 0, 2], [0, 2, 2]]
+    triangles = [[0, 2, 1], [0, 3, 2], [0, 4, 5], [0, 5, 3],
+                 [1, 2, 5], [1, 5, 4], [0, 1, 4], [2, 3, 5]]
+    facets = [[0, 1], [2, 3], [4, 5], [6], [7]]
+
+    def handle_click(e: events.SceneClickEventArguments):
+        for facet in wedge.facet_meshes:
+            clicked = facet.id in [hit.object_id for hit in e.hits]
+            facet.material('orange' if clicked else 'lightsteelblue')
+
+    with ui.scene(on_click=handle_click).classes('w-full h-64') as scene:
+        scene.mesh(vertices, triangles, wireframe=True).material('gray').move(x=-4)
+        wedge = scene.facetmesh(vertices, triangles, facets) \
+            .material('lightsteelblue').edge_material('black')
+
+
 @doc.demo('Wait for Initialization', '''
     You can wait for the scene to be initialized with the `initialized` method.
     This demo animates a camera movement after the scene has been fully loaded.

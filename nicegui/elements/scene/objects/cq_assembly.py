@@ -1,7 +1,7 @@
-from typing import TYPE_CHECKING
+import math
+from typing import TYPE_CHECKING, Literal, Self
 
-from ....logging import log
-from ..scene_object3d import Object3D
+from .cq_shape import CQShape
 from .group import Group
 
 if TYPE_CHECKING:
@@ -10,85 +10,58 @@ if TYPE_CHECKING:
 
 class CQAssembly(Group):
     def __init__(self,
-                 cq_assembly: 'cq.Assembly',
+                 assembly: 'cq.Assembly',
                  tolerance: float = 0.1,
                  angular_tolerance: float = 0.1,
                  wireframe: bool = False,
                  show_edges: bool = False,
-                 parent: Object3D | None = None,
                  ) -> None:
         """CadQuery Assembly
 
-        This element renders a CadQuery assembly by tessellating its components and creating a FacetMesh for each.
+        This element displays a `CadQuery <https://cadquery.readthedocs.io/>`_ assembly as a group of CadQuery shapes.
+        The shapes get their name (including the names of all parent assemblies), location and color from the assembly.
 
-        :param cq_assembly: The CadQuery assembly to render (e.g., ``cq.Assembly()``).
-        :param tolerance: Tessellation tolerance (default: 0.1). Smaller values mean finer mesh.
-        :param angular_tolerance: Tessellation angular tolerance in radians (default: 0.1).
-        :param wireframe: Whether to display the facets as wireframes (default: ``False``).
-        :param show_edges: Whether to show explicit edges for non-wireframe facets (default: ``False``).
-                           If ``wireframe`` is True, this parameter's effect might be combined or overridden.
-        :param parent: optional parent object, used for nested assemblies
+        *Added in version 4.3.0*
 
+        :param assembly: CadQuery assembly
+        :param tolerance: tessellation tolerance, smaller values yield a finer mesh (default: 0.1)
+        :param angular_tolerance: angular tessellation tolerance in radians (default: 0.1)
+        :param wireframe: whether to show the borders of the faces instead of the faces (default: ``False``)
+        :param show_edges: whether to show the borders of the faces in addition to the faces (default: ``False``)
         """
-        try:
-            import cadquery as cq
-        except ImportError as e:
-            raise ImportError(
-                "The 'cadquery' library is not installed. Please install it to use CQAssembly (e.g., pip install cadquery)."
-            ) from e
+        super().__init__()
+        self.shapes: list[CQShape] = []
+        with self, self.scene._batch_calls():  # pylint: disable=protected-access
+            for shape, name, location, color in assembly:
+                translation, rotation = location.toTuple()
+                r_x, r_y, r_z = (math.radians(angle) for angle in rotation)
+                r, g, b, opacity = color.toTuple() if color else (0.8, 0.8, 0.8, 1.0)
+                hex_color = f'#{round(r * 255):02x}{round(g * 255):02x}{round(b * 255):02x}'
+                cq_shape = CQShape(shape, tolerance, angular_tolerance, wireframe, show_edges) \
+                    .with_name(name).move(*translation).rotate(r_x, r_y, r_z)
+                if wireframe:
+                    cq_shape.edge_material(hex_color, opacity)
+                else:
+                    cq_shape.material(hex_color, opacity)
+                self.shapes.append(cq_shape)
 
-        super().__init__()  # Initialize CQAssembly as a group
-        self.cq_assembly = cq_assembly
-        self.wireframe = wireframe  # Storing for potential future use or consistency, passed to children
-        if parent is not None:
-            self.parent = parent  # Optional parent Object3D, useful for scene hierarchy
-        self.child_assemblies = []
+    def material(self,
+                 color: str | None = '#ffffff',
+                 opacity: float = 1.0,
+                 side: Literal['front', 'back', 'both'] = 'front',
+                 ) -> Self:
+        with self.scene._batch_calls():  # pylint: disable=protected-access
+            for shape in self.shapes:
+                shape.material(color, opacity, side)
+        return self
 
-        for assembly_item in cq_assembly.children:
-            name = assembly_item.name
-            color_tuple = (
-                assembly_item.color.toTuple() if assembly_item.color else (0.8, 0.8, 0.8, 1.0)
-            )  # Default color if None
-            color_rgb = color_tuple[0:3]
-            color_hex = f'#{int(color_rgb[0] * 255):02X}{int(color_rgb[1] * 255):02X}{int(color_rgb[2] * 255):02X}'
-            opacity = color_tuple[3]
+    def edge_material(self, color: str | None = '#ffffff', opacity: float = 1.0) -> Self:
+        """Set the color and opacity of the face borders of all shapes.
 
-            # Extract translation from CadQuery Location
-            # cq.Location.toTuple() returns ((x,y,z), (axis_x,axis_y,axis_z), angle_degrees)
-            # We are primarily interested in the translation part for .move()
-            loc_tuple = assembly_item.loc.toTuple()
-            translation = loc_tuple[0] if loc_tuple and len(loc_tuple) > 0 else (0.0, 0.0, 0.0)
-            # Rotation handling would require converting (axis, angle) to quaternion or Euler for Three.js
-            # For now, only translation is applied directly via .move()
-
-            child_obj = assembly_item.obj
-            if (
-                child_obj is None
-            ):  # Indicates a nested assembly (assembly_item.obj is None, assembly_item itself is the cq.Assembly)
-                nested_assembly_obj = self.scene.cq_assembly(
-                    assembly_item,  # Pass the cq.Assembly child item
-                    tolerance=tolerance,
-                    angular_tolerance=angular_tolerance,
-                    wireframe=wireframe,  # Pass down wireframe state
-                    show_edges=show_edges,  # Pass down show_edges state
-                    parent=self,  # Set current assembly as parent
-                )
-                if isinstance(translation, (list, tuple)) and len(translation) == 3:
-                    nested_assembly_obj.move(*translation)  # Apply translation to the group
-                # Note: Color/material of the group itself might not be directly applicable unless it overrides children.
-                # CadQuery assemblies usually define colors on their leaf shapes.
-                self.child_assemblies.append(nested_assembly_obj)
-
-            elif isinstance(child_obj, (cq.Shape, cq.Solid, cq.Compound, cq.Face)):
-                cq_shape_obj = self.scene.cq_shape(
-                    child_obj,
-                    tolerance=tolerance,
-                    angular_tolerance=angular_tolerance,
-                    wireframe=wireframe,  # Pass down wireframe state
-                    show_edges=show_edges,
-                )  # Pass down show_edges state
-                if isinstance(translation, (list, tuple)) and len(translation) == 3:
-                    cq_shape_obj.move(*translation)  # Apply translation
-                cq_shape_obj.material(color=color_hex, opacity=opacity)  # Apply color and opacity
-            else:
-                log.warning(f"Child '{name}' in CQAssembly is of an unhandled type: {type(child_obj)}. Skipping.")
+        :param color: CSS color string (default: '#ffffff')
+        :param opacity: opacity between 0.0 and 1.0 (default: 1.0)
+        """
+        with self.scene._batch_calls():  # pylint: disable=protected-access
+            for shape in self.shapes:
+                shape.edge_material(color, opacity)
+        return self

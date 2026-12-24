@@ -348,11 +348,12 @@ class Object3D:
 
     def delete(self) -> None:
         """Delete the object."""
-        for child in self.children:
-            child.delete()
-        del self.scene.objects[self.id]
-        binding.remove([self])
-        self._delete()
+        with self.scene._batch_calls():  # pylint: disable=protected-access
+            for child in self.children:
+                child.delete()
+            del self.scene.objects[self.id]
+            binding.remove([self])
+            self._delete()
 
     def run_method(self, name: str, *args: Any, timeout: float = 1) -> AwaitableResponse:
         r"""Run a method on the JS component on the client side.

@@ -14,6 +14,9 @@ only object creation differs per type and is covered for all types.
 import math
 from typing import Any
 
+import numpy as np
+import pytest
+
 from nicegui import app, ui
 from nicegui.elements.scene import Object3D
 from nicegui.testing import Screen
@@ -26,6 +29,12 @@ TEXTURE_COORDS_2X2: list[list[list[float] | None]] = [[[0.0, 0.0, 0.0], [1.0, 0.
 TEXTURE_COORDS_3X3: list[list[list[float] | None]] = [[[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]],
                                                       [[0.0, 0.5, 0.0], [0.5, 0.5, 0.0], [1.0, 0.5, 0.0]],
                                                       [[0.0, 1.0, 0.0], [0.5, 1.0, 0.0], [1.0, 1.0, 0.0]]]
+
+WEDGE = (
+    [[0, 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0], [0, 0, 1], [0, 1, 1]],
+    [[0, 2, 1], [0, 3, 2], [0, 4, 5], [0, 5, 3], [1, 2, 5], [1, 5, 4], [0, 1, 4], [2, 3, 5]],
+)
+WEDGE_FACETS = [[0, 1], [2, 3], [4, 5], [6], [7]]
 
 
 def wait_until(screen: Screen, scene: ui.scene, name: str, expression: str, expected: Any):
@@ -69,6 +78,8 @@ def test_create_all_object_types(screen: Screen, tmp_path):
             scene.text('2D').with_name('text')
             scene.text3d('3D').with_name('text3d')
             scene.stl('/triangle.stl').with_name('stl')
+            scene.mesh(*WEDGE).with_name('mesh')
+            scene.mesh(*WEDGE, wireframe=True).with_name('mesh_wireframe')
 
     screen.open('/')
 
@@ -86,6 +97,8 @@ def test_create_all_object_types(screen: Screen, tmp_path):
         ('point_cloud', 'Points', 'BufferGeometry'),
         ('group', 'Group', None),
         ('axes_helper', 'AxesHelper', 'BufferGeometry'),
+        ('mesh', 'Mesh', 'BufferGeometry'),
+        ('mesh_wireframe', 'LineSegments', 'WireframeGeometry'),
     ]:
         wait_until(screen, scene, name, 'o.type', expected_type)
         wait_until(screen, scene, name, 'o.geometry?.type ?? null', expected_geometry)
@@ -216,3 +229,122 @@ def test_point_cloud_set_points(screen: Screen):
     point_cloud.set_points([[0, 0, 0], [1, 1, 1], [2, 2, 2], [3, 3, 3]], [[1, 0, 0]] * 4)
     wait_until(screen, scene, 'point_cloud', 'o.geometry.attributes.position.count', 4)
     wait_until(screen, scene, 'point_cloud', 'o.geometry.attributes.color.count', 4)
+
+
+def test_mesh_wireframe_edges(screen: Screen):
+    scene: ui.scene
+
+    @ui.page('/')
+    def page():
+        nonlocal scene
+        vertices, triangles = WEDGE
+        grid = np.array([[x, y, 0] for y in range(11) for x in range(11)])
+        tilted_grid = grid @ np.array(Object3D.rotation_matrix_from_euler(0.3, 0.5, 0.7)).T
+        grid_triangles = [triangle for i in range(110) if i % 11 < 10
+                          for triangle in ([i, i + 1, i + 12], [i, i + 12, i + 11])]
+        with ui.scene() as scene:
+            scene.mesh(vertices, triangles, wireframe=True).with_name('all')
+            scene.mesh(vertices, triangles, wireframe=True, threshold_angle=10).with_name('sharp')
+            scene.mesh(vertices, triangles[2:], wireframe=True, only_show_open_edges=True).with_name('open')
+            scene.mesh(tilted_grid, grid_triangles, wireframe=True).with_name('tilted_grid')
+
+    screen.open('/')
+    wait_until(screen, scene, 'all', 'o.geometry.attributes.position.count / 2', 12)
+    wait_until(screen, scene, 'sharp', 'o.geometry.attributes.position.count / 2', 9)
+    wait_until(screen, scene, 'open', 'o.geometry.attributes.position.count / 2', 4)
+    wait_until(screen, scene, 'tilted_grid', 'o.geometry.attributes.position.count / 2', 320)  # despite rounding errors
+
+
+def test_facet_mesh(screen: Screen):
+    scene: ui.scene
+    wedge: ui.scene.facetmesh
+    clicked: list[str] = []
+
+    @ui.page('/')
+    def page():
+        nonlocal scene, wedge
+        with ui.scene(on_click=lambda e: clicked.extend(hit.object_name for hit in e.hits)) as scene:
+            vertices, triangles = (np.array(array) for array in WEDGE)
+            wedge = scene.facetmesh(vertices, triangles, WEDGE_FACETS).material('red').edge_material('blue')
+            wedge.with_name('wedge').move(-1, -0.5, 0)
+        for i, mesh in enumerate(wedge.facet_meshes):
+            mesh.with_name(f'facet{i}')
+        wedge.facet_edge_meshes[2].with_name('edges')
+        scene.move_camera(0, 0, 3, duration=0)
+
+    screen.open('/')
+    wait_until(screen, scene, 'wedge', 'o.children.length', 10)
+    wait_until(screen, scene, 'facet2', 'o.geometry.attributes.position.count', 4)  # sends only its own vertices
+    wait_until(screen, scene, 'edges', 'o.geometry.attributes.position.count / 2', 4)  # excludes the diagonal
+    wait_until(screen, scene, 'facet2', 'o.material.color.getHexString()', 'ff0000')
+    wait_until(screen, scene, 'edges', 'o.material.color.getHexString()', '0000ff')
+
+    screen.find_by_tag('canvas').click()
+    screen.wait_for(lambda: 'facet2' in clicked)
+
+    wedge.facet_meshes[2].material('lime')
+    wait_until(screen, scene, 'facet2', 'o.material.color.getHexString()', '00ff00')
+    wait_until(screen, scene, 'facet0', 'o.material.color.getHexString()', 'ff0000')
+
+
+def test_facet_mesh_sends_few_messages(screen: Screen):
+    """Many messages would evict the message history, so that a short connection loss would reload the page."""
+    scene: ui.scene
+    messages: dict[str, int] = {}
+
+    @ui.page('/')
+    def page():
+        nonlocal scene
+        scene = ui.scene()
+        outbox = ui.context.client.outbox
+
+        def add():
+            with scene:
+                scene.facetmesh(*WEDGE).material('red').edge_material('blue').with_name('wedge')
+            messages['add'] = len(outbox.messages)
+
+        def delete():
+            scene.delete_objects(lambda obj: obj.name == 'wedge')
+            messages['delete'] = len(outbox.messages)
+
+        ui.button('Add', on_click=add)
+        ui.button('Delete', on_click=delete)
+
+    screen.open('/')
+    screen.wait_for(lambda: scene._initialized_event.is_set())
+    screen.click('Add')
+    wait_until(screen, scene, 'wedge', 'o.children.length', 16)
+    wait_until(screen, scene, 'wedge', 'o.children[0].material.color.getHexString()', 'ff0000')
+    screen.click('Delete')
+    wait_until(screen, scene, 'wedge', 'true', None)
+    assert messages['add'] < 8
+    assert messages['delete'] < 8
+
+
+def test_cadquery_assembly(screen: Screen):
+    cq = pytest.importorskip('cadquery')
+    scene: ui.scene
+    rig: ui.scene.cq_assembly
+
+    @ui.page('/')
+    def page():
+        nonlocal scene, rig
+        box = cq.Workplane('XY').box(2, 1, 1).faces('>Z').workplane().hole(0.5)
+        arm = cq.Assembly(name='arm', loc=cq.Location((0, 0, 3), (1, 0, 0), 90))
+        arm.add(box, name='box', loc=cq.Location((0, 1, 0)), color=cq.Color('red'))
+        with ui.scene() as scene:
+            rig = scene.cq_assembly(cq.Assembly(name='rig').add(arm), show_edges=True).move(x=5)
+
+    screen.open('/')
+    wait_until(screen, scene, 'rig/arm/box', 'o.children.length', 14)
+    wait_until(screen, scene, 'rig/arm/box', 'o.children[0].material.color.getHexString()', 'ff0000')
+    world_position = 'o.getWorldPosition(o.position.clone()).toArray().map(Math.round)'
+    wait_until(screen, scene, 'rig/arm/box', world_position, [5, 0, 4])
+    wait_until(screen, scene, 'rig/arm/box', 'Math.round(o.rotation.x * 180 / Math.PI)', 90)
+
+    rig.move(x=-5)
+    wait_until(screen, scene, 'rig/arm/box', world_position, [-5, 0, 4])
+
+    rig.material('lime').edge_material('blue')
+    wait_until(screen, scene, 'rig/arm/box', 'o.children[0].material.color.getHexString()', '00ff00')
+    wait_until(screen, scene, 'rig/arm/box', 'o.children[1].material.color.getHexString()', '0000ff')

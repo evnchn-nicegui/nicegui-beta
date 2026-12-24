@@ -1,73 +1,71 @@
+from collections.abc import Iterable
 from typing import Literal, Self
 
 from .group import Group
+from .mesh import Mesh
 
 
 class FacetMesh(Group):
     def __init__(self,
-                 vertices: list[list[float]],
-                 triangles: list[list[int]],
-                 facets: list[list[int]] | None = None,
+                 vertices: Iterable[Iterable[float]],
+                 triangles: Iterable[Iterable[int]],
+                 facets: Iterable[Iterable[int]] | None = None,
                  wireframe: bool = False,
                  show_facets: bool = True,
                  show_edges: bool = True,
                  ) -> None:
         """Facet Mesh
 
-        This element is based on Three.js' `BufferGeometry <https://threejs.org/docs/#api/en/core/BufferGeometry>`_ object.
-        It is used to create a mesh from vertices and facets.
+        This element is a group of meshes, one for each facet, i.e. for each set of triangles which form a continuous surface.
+        Facets are shaded smoothly with sharp borders between them.
+        They are separate objects in ``facet_meshes``, so they can be clicked and colored individually.
 
-        :param vertices: list of vertex coordinates (e.g., [[x1, y1, z1], [x2, y2, z2], ...])
-        :param triangles: list of triangles which are represented by 3 vertices each (e.g., [[0, 1, 2], [0, 2, 3], ...])
-        :param facets: list of facets which are represented by a list of triangles with variable length (e.g., [[0, 1], [2, 3], ...]). If ``None``, each triangle is its own facet.
-        :param wireframe: whether to display the mesh as a wireframe (default: ``False``)
+        *Added in version 4.3.0*
+
+        :param vertices: list of vertex coordinates (e.g. ``[[x1, y1, z1], [x2, y2, z2], ...]``)
+        :param triangles: list of triangles with 3 vertex indices each (e.g. ``[[0, 1, 2], [0, 2, 3], ...]``)
+        :param facets: list of facets with any number of triangle indices each (e.g. ``[[0, 1], [2, 3], ...]``,
+            default: ``None``, meaning each triangle is its own facet)
+        :param wireframe: whether to display the facets as wireframes (default: ``False``)
         :param show_facets: whether to show the facets themselves (default: ``True``)
-        :param show_edges: whether to show edges of the facets (default: ``True``)
+        :param show_edges: whether to show the borders of the facets (default: ``True``)
         """
-        super().__init__()  # Initialize FacetMesh as a group
-        self.facet_meshes = []  # List to hold the individual meshes for each facet
-        self.facet_edge_meshes = []  # List to hold the edge meshes for each facet
-        if facets is None:
-            facets = []
-            for i in range(len(triangles)):
-                facets.append([i])
-        with self:  # Ensure 'self' (this FacetMesh group) is the current parent on the stack
-            for facet_indices in facets:
-                # Create each facet as a separate mesh;
-                # it will automatically become a child of 'self' due to the 'with self:' context.
+        super().__init__()
+        self.wireframe = wireframe
+        self.facet_meshes: list[Mesh] = []
+        self.facet_edge_meshes: list[Mesh] = []
+        vertices = list(vertices)
+        triangles = list(triangles)
+        with self, self.scene._batch_calls():  # pylint: disable=protected-access
+            for facet in [[i] for i in range(len(triangles))] if facets is None else facets:
+                # send only the vertices of this facet instead of all vertices for each facet
+                indices: dict[int, int] = {}
+                facet_triangles = [[indices.setdefault(i, len(indices)) for i in triangles[t]] for t in facet]
+                facet_vertices = [vertices[i] for i in indices]
                 if show_facets:
-                    self.facet_meshes.append(
-                        self.scene.mesh(vertices, [triangles[i] for i in facet_indices], wireframe)
-                    )
+                    self.facet_meshes.append(Mesh(facet_vertices, facet_triangles, wireframe))
                 if show_edges:
                     self.facet_edge_meshes.append(
-                        self.scene.mesh(
-                            vertices,
-                            [triangles[i] for i in facet_indices],
-                            wireframe=True,
-                            threshold_angle=0,
-                            only_show_open_edges=True,
-                        )
+                        Mesh(facet_vertices, facet_triangles, wireframe=True, only_show_open_edges=True),
                     )
-        self.wireframe = wireframe
 
     def material(self,
                  color: str | None = '#ffffff',
                  opacity: float = 1.0,
                  side: Literal['front', 'back', 'both'] = 'front',
                  ) -> Self:
-        # Call the parent's material method to set material properties on the FacetMesh group itself.
-        super().material(color, opacity, side)
-        # Apply this material to all child meshes.
-        # self.children is a property from Object3D that lists direct children.
-        # self.color, self.opacity, self.side_ will be the values just set by super().material().
-        for facet_mesh in self.facet_meshes:
-            if hasattr(facet_mesh, 'material') and callable(facet_mesh.material):  # Ensure child can have material
-                facet_mesh.material(color=self.color, opacity=self.opacity, side=self.side_)
+        with self.scene._batch_calls():  # pylint: disable=protected-access
+            for mesh in self.facet_meshes:
+                mesh.material(color, opacity, side)
         return self
 
     def edge_material(self, color: str | None = '#ffffff', opacity: float = 1.0) -> Self:
-        for facet_edge_mesh in self.facet_edge_meshes:
-            if hasattr(facet_edge_mesh, 'material') and callable(facet_edge_mesh.material):
-                facet_edge_mesh.material(color=color, opacity=opacity, side='both')
+        """Set the color and opacity of the facet borders.
+
+        :param color: CSS color string (default: '#ffffff')
+        :param opacity: opacity between 0.0 and 1.0 (default: 1.0)
+        """
+        with self.scene._batch_calls():  # pylint: disable=protected-access
+            for mesh in self.facet_edge_meshes:
+                mesh.material(color, opacity)
         return self
