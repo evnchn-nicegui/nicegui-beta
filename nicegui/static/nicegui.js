@@ -1,47 +1,7 @@
+// Generated from nicegui/static/src by `npm run build:nicegui-js`, do not edit.
 const True = true;
 const False = false;
 const None = undefined;
-
-let app = undefined;
-let mounted_app = undefined;
-
-function initUnoCss() {
-  if (window.__unocss_runtime === undefined) return;
-
-  const renderedClasses = new Set();
-  let queue = Promise.resolve();
-  let isInitialized = false;
-
-  new MutationObserver((mutations) => {
-    let newClassesString = "";
-    function appendClass(className) {
-      if (renderedClasses.has(className)) return;
-      renderedClasses.add(className);
-      newClassesString += className + " ";
-    }
-    for (const mutation of mutations) {
-      if (mutation.type === "attributes") {
-        for (const className of mutation.target.classList) appendClass(className);
-      } else if (mutation.type === "childList") {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          for (const el of [node, ...node.querySelectorAll("*")]) {
-            for (const className of el.classList) appendClass(className);
-          }
-        }
-      }
-    }
-    if (newClassesString.length === 0) return;
-    queue = queue.then(async () => {
-      await window.__unocss_runtime.extract(newClassesString);
-      if (isInitialized) return;
-      for (const style of document.querySelectorAll("style[data-unocss-runtime-layer]"))
-        document.head.appendChild(style);
-      document.getElementById("app").classList.remove("nicegui-unocss-loading");
-      isInitialized = true;
-    });
-  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
-}
 
 function applyColors(colors) {
   const quasarColors = [
@@ -80,6 +40,62 @@ function setDark(dark) {
   document
     .getElementById("nicegui-color-scheme")
     .setAttribute("content", dark === None ? "normal" : dark ? "dark" : "light");
+}
+
+function logAndEmit(level, message) {
+  if (level === "error") {
+    console.error(message);
+  } else if (level === "warning") {
+    console.warn(message);
+  } else {
+    console.log(message);
+  }
+  // The socket may not be connected yet (e.g. when called during mounted()), so wait for the handshake.
+  const emit = () => {
+    if (window.did_handshake) window.socket.emit("log", { client_id: window.clientId, level, message });
+    else setTimeout(emit, 10);
+  };
+  emit();
+}
+
+function runJavascript(code, request_id) {
+  new Promise((resolve) => resolve(eval(code)))
+    .catch((reason) => {
+      if (reason instanceof SyntaxError) return eval(`(async() => {${code}})()`);
+      else throw reason;
+    })
+    .then((result) => {
+      if (request_id) {
+        window.socket.emit("javascript_response", { request_id, client_id: window.clientId, result });
+      }
+    });
+}
+
+function download(src, filename, mediaType, prefix) {
+  const anchor = document.createElement("a");
+  if (typeof src === "string") {
+    anchor.href = src.startsWith("/") ? prefix + src : src;
+  } else {
+    anchor.href = URL.createObjectURL(new Blob([src], { type: mediaType }));
+  }
+  anchor.target = "_blank";
+  anchor.download = filename || "";
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  if (typeof src !== "string") {
+    URL.revokeObjectURL(anchor.href);
+  }
+}
+
+function ack() {
+  if (!window.did_handshake) return;
+  if (window.ackedMessageId >= window.nextMessageId) return;
+  window.socket.emit("ack", {
+    client_id: window.clientId,
+    next_message_id: window.nextMessageId,
+  });
+  window.ackedMessageId = window.nextMessageId;
 }
 
 function replaceUndefinedAttributes(element) {
@@ -161,22 +177,6 @@ function getComputedProp(target, prop_name) {
 
 function emitEvent(event_name, ...args) {
   getElement(0).$emit(event_name, ...args);
-}
-
-function logAndEmit(level, message) {
-  if (level === "error") {
-    console.error(message);
-  } else if (level === "warning") {
-    console.warn(message);
-  } else {
-    console.log(message);
-  }
-  // The socket may not be connected yet (e.g. when called during mounted()), so wait for the handshake.
-  const emit = () => {
-    if (window.did_handshake) window.socket.emit("log", { client_id: window.clientId, level, message });
-    else setTimeout(emit, 10);
-  };
-  emit();
 }
 
 function stringifyEventArgs(args, event_args) {
@@ -347,45 +347,46 @@ function renderRecursively(elements, id, propsContext) {
   return Vue.h(component, props, slots);
 }
 
-function runJavascript(code, request_id) {
-  new Promise((resolve) => resolve(eval(code)))
-    .catch((reason) => {
-      if (reason instanceof SyntaxError) return eval(`(async() => {${code}})()`);
-      else throw reason;
-    })
-    .then((result) => {
-      if (request_id) {
-        window.socket.emit("javascript_response", { request_id, client_id: window.clientId, result });
+function initUnoCss() {
+  if (window.__unocss_runtime === undefined) return;
+
+  const renderedClasses = new Set();
+  let queue = Promise.resolve();
+  let isInitialized = false;
+
+  new MutationObserver((mutations) => {
+    let newClassesString = "";
+    function appendClass(className) {
+      if (renderedClasses.has(className)) return;
+      renderedClasses.add(className);
+      newClassesString += className + " ";
+    }
+    for (const mutation of mutations) {
+      if (mutation.type === "attributes") {
+        for (const className of mutation.target.classList) appendClass(className);
+      } else if (mutation.type === "childList") {
+        for (const node of mutation.addedNodes) {
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          for (const el of [node, ...node.querySelectorAll("*")]) {
+            for (const className of el.classList) appendClass(className);
+          }
+        }
       }
+    }
+    if (newClassesString.length === 0) return;
+    queue = queue.then(async () => {
+      await window.__unocss_runtime.extract(newClassesString);
+      if (isInitialized) return;
+      for (const style of document.querySelectorAll("style[data-unocss-runtime-layer]"))
+        document.head.appendChild(style);
+      document.getElementById("app").classList.remove("nicegui-unocss-loading");
+      isInitialized = true;
     });
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
 }
 
-function download(src, filename, mediaType, prefix) {
-  const anchor = document.createElement("a");
-  if (typeof src === "string") {
-    anchor.href = src.startsWith("/") ? prefix + src : src;
-  } else {
-    anchor.href = URL.createObjectURL(new Blob([src], { type: mediaType }));
-  }
-  anchor.target = "_blank";
-  anchor.download = filename || "";
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  if (typeof src !== "string") {
-    URL.revokeObjectURL(anchor.href);
-  }
-}
-
-function ack() {
-  if (!window.did_handshake) return;
-  if (window.ackedMessageId >= window.nextMessageId) return;
-  window.socket.emit("ack", {
-    client_id: window.clientId,
-    next_message_id: window.nextMessageId,
-  });
-  window.ackedMessageId = window.nextMessageId;
-}
+let app = undefined;
+let mounted_app = undefined;
 
 function createRandomUUID() {
   try {
@@ -616,3 +617,5 @@ for (const importRule of document.styleSheets[0].cssRules) {
     }
   }
 }
+
+// Everything at the top level of these modules becomes a global of the page, because nicegui.js is loaded as a classic script.

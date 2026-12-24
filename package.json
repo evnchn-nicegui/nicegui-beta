@@ -1,6 +1,7 @@
 {
   "scripts": {
-    "build": "python3 extract_core_libraries.py"
+    "build": "python3 extract_core_libraries.py",
+    "build:nicegui-js": "rollup --config"
   },
   "dependencies": {
     "@tailwindcss/browser": "4.3.4",
@@ -10,6 +11,9 @@
     "quasar": "2.35.3",
     "socket.io": "4.8.4",
     "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "rollup": "^5.2.1"
   },
   "overrides": {
     "ws": ">=8.20.1",
