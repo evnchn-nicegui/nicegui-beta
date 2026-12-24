@@ -36,6 +36,7 @@ def test_endpoint_documentation(screen: Screen, endpoint_documentation: str):
             f'/_nicegui/{__version__}/resources/{{key}}/{{path}}',
             f'/_nicegui/{__version__}/dynamic_resources/{{name}}',
             f'/_nicegui/{__version__}/esm/{{key}}/{{path}}',
+            '/_nicegui/client/{client_id}/leave/{document_id}',
             '/_nicegui/client/{client_id}/upload/{element_id}',
         }
     elif endpoint_documentation == 'all':
@@ -47,6 +48,7 @@ def test_endpoint_documentation(screen: Screen, endpoint_documentation: str):
             f'/_nicegui/{__version__}/resources/{{key}}/{{path}}',
             f'/_nicegui/{__version__}/dynamic_resources/{{name}}',
             f'/_nicegui/{__version__}/esm/{{key}}/{{path}}',
+            '/_nicegui/client/{client_id}/leave/{document_id}',
             '/_nicegui/client/{client_id}/upload/{element_id}',
         }
     else:

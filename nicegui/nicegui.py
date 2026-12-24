@@ -161,6 +161,12 @@ def _get_esm(key: str, path: str) -> FileResponse:
     raise HTTPException(status_code=404, detail=f'ESM module "{key}" not found')
 
 
+@app.post('/_nicegui/client/{client_id}/leave/{document_id}')
+async def _leave_document(client_id: str, document_id: str) -> None:
+    if client := Client.instances.get(client_id):
+        client.handle_leave(document_id)
+
+
 async def _startup() -> None:
     """Handle the startup event."""
     if not app.config.has_run_config:
@@ -177,9 +183,10 @@ async def _startup() -> None:
                            '   if __name__ in {"__main__", "__mp_main__"}:\n'
                            'to allow for multiprocessing.')
     await welcome.collect_urls()
-    # ping interval and timeout need to be lower than the reconnect timeout, but can't be too low
-    sio.eio.ping_interval = max(app.config.reconnect_timeout * 0.8, 4)
-    sio.eio.ping_timeout = max(app.config.reconnect_timeout * 0.4, 2)
+    # ping interval and timeout need to be lower than the reconnect timeout, but can't be too low;
+    # they can't be too high either, because the browser needs their sum to notice that its connection is dead
+    sio.eio.ping_interval = min(max(app.config.reconnect_timeout * 0.8, 4), 10)
+    sio.eio.ping_timeout = min(max(app.config.reconnect_timeout * 0.4, 2), 10)
     if core.app.config.favicon:
         if helpers.is_file(core.app.config.favicon):
             app.add_route('/favicon.ico', lambda _: FileResponse(core.app.config.favicon))  # type: ignore[arg-type]

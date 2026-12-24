@@ -53,7 +53,7 @@ def run_with(
     :param language: language for Quasar elements and the ``lang`` attribute of the ``html`` tag
         (default: ``None``, in which case Quasar elements use ``'en-US'`` and the ``lang`` attribute is omitted, *updated in version 3.14.0*)
     :param binding_refresh_interval: interval for updating active links (default: 0.1 seconds, bigger is more CPU friendly, *since version 3.4.0*: can be ``None`` to disable update loop)
-    :param reconnect_timeout: maximum time the server waits for the browser to reconnect (default: 3.0 seconds)
+    :param reconnect_timeout: maximum time the server waits for the browser to reconnect (default: 3.0 seconds, *since version 4.3.0*: a closed tab is dropped after 3 seconds at most, so several minutes are fine for surviving a sleeping laptop or a bad network)
     :param message_history_length: maximum number of messages that will be stored and resent after a connection interruption (default: 1000, use 0 to disable, *added in version 2.9.0*)
     :param cache_control_directives: cache control directives for internal static files (default: ``'public, max-age=31536000, immutable, stale-while-revalidate=31536000'``)
     :param gzip_middleware_factory: GZipMiddleware factory function (e.g. ``lambda app: GZipMiddleware(app, minimum_size=500, compresslevel=9)``, defaults to Starlette's ``GZipMiddleware``, can be ``None`` to disable, *added in version 3.5.0*)

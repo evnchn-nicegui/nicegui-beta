@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import time
 import uuid
@@ -115,6 +116,7 @@ class Client:
         self.on_air = False
         self._num_connections: defaultdict[str, int] = defaultdict(int)
         self._delete_tasks: dict[str, asyncio.Task] = {}
+        self._leave_events: dict[str, asyncio.Event] = {}
         self._deleted = False
         self._javascript_request_ids: set[str] = set()
         self._socket_to_document_id: dict[str, str] = {}
@@ -402,6 +404,7 @@ class Client:
         self._socket_to_document_id[socket_id] = document_id
         self._cancel_delete_task(document_id)
         self._num_connections[document_id] += 1
+        self._leave_events[document_id] = asyncio.Event()
         if next_message_id is not None:
             self.outbox.try_rewind(int(next_message_id))  # the implicit handshake takes it from the query string
         # create the tab storage before waking connected() waiters and invoking connect handlers, which may access it
@@ -434,7 +437,12 @@ class Client:
             self.safe_invoke(t)
 
         async def delete_content() -> None:
-            await asyncio.sleep(self.page.resolve_reconnect_timeout())
+            timeout = self.page.resolve_reconnect_timeout()
+            # even if the browser left the page, a reload might still use the tab storage
+            grace_period = min(timeout, 3.0)
+            await asyncio.sleep(grace_period)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self._leave_events[document_id].wait(), timeout - grace_period)
             if self._num_connections[document_id] == 0:
                 self._num_connections.pop(document_id)
                 self._delete_tasks.pop(document_id)
@@ -444,6 +452,11 @@ class Client:
                     await core.app.storage.close_tab(tab_id_to_close)  # unless still in use, e.g. after a reload
         self._delete_tasks[document_id] = \
             background_tasks.create(delete_content(), name=f'delete content {document_id}')
+
+    def handle_leave(self, document_id: str) -> None:
+        """Stop waiting for a document to reconnect because the browser has left it. (For internal use only.)"""
+        if document_id in self._leave_events:
+            self._leave_events[document_id].set()
 
     def _cancel_delete_task(self, document_id: str) -> None:
         if document_id in self._delete_tasks:

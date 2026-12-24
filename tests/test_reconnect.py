@@ -1,9 +1,11 @@
+import asyncio
 import threading
 
+import pytest
 from fastapi.responses import HTMLResponse
 from selenium.webdriver.common.by import By
 
-from nicegui import app, ui
+from nicegui import Client, app, core, ui
 from nicegui.testing import Screen
 
 
@@ -124,3 +126,97 @@ def test_stale_socket_disconnect_does_not_wedge_a_reconnected_browser(screen: Sc
     screen.wait_for(lambda: events['disconnects'] == 1)
     screen.click('Click me')
     screen.wait_for(lambda: events['clicks'] == 1)  # the click of a reconnected browser must still reach the server
+
+
+@pytest.mark.parametrize('connected', [True, False])
+def test_left_page_is_dropped_despite_long_reconnect_timeout(screen: Screen, connected: bool):
+    @ui.page('/', reconnect_timeout=60)
+    def page():
+        ui.label('Hello')
+
+    screen.open('/')
+    client_id = screen.selenium.execute_script('return window.clientId;')
+    if not connected:
+        screen.selenium.execute_script('window.socket.disconnect();')
+        screen.wait_for(lambda: not Client.instances[client_id].has_socket_connection)
+    screen.selenium.get('about:blank')
+    screen.wait_for(lambda: client_id not in Client.instances)
+
+
+def test_page_survives_long_outage(screen: Screen):
+    @ui.page('/', reconnect_timeout=60)
+    def page():
+        ui.input('Input')
+        ui.button('Click me', on_click=lambda: ui.notify('Still here'))
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('hello')
+    client_id = screen.selenium.execute_script('return window.clientId;')
+
+    # entering the back/forward cache is no goodbye, because the page might come back
+    screen.selenium.execute_script('''
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        window.socket.disconnect();
+    ''')
+    screen.wait(4.0)  # longer than the 3 seconds a page is kept after the browser has left it
+    assert client_id in Client.instances
+
+    screen.selenium.execute_script('window.socket.connect();')
+    screen.click('Click me')
+    screen.should_contain('Still here')
+    assert screen.selenium.execute_script('return window.clientId;') == client_id
+    assert screen.find_by_tag('input').get_attribute('value') == 'hello'
+
+
+@pytest.mark.parametrize('silent', ['server', 'socket'])
+def test_connection_timeouts_reload_only_if_page_answers(screen: Screen, silent: str):
+    outage = threading.Event()
+
+    class Outage:
+        def __init__(self, app_):
+            self.app = app_
+
+        async def __call__(self, scope, receive, send):
+            while outage.is_set() and (silent == 'server' or 'socket.io' in scope.get('path', '')):
+                await asyncio.sleep(0.1)
+            await self.app(scope, receive, send)
+
+    app.add_middleware(Outage)
+
+    @ui.page('/', reconnect_timeout=60)
+    def page():
+        ui.input('Input')
+
+    screen.open('/')
+    screen.find_by_tag('input').send_keys('hello')
+    document_id = screen.selenium.execute_script('return window.documentId;')
+    outage.set()
+    screen.selenium.execute_script('''
+        window.timeouts = 0;
+        window.socket.on("connect_error", (error) => (window.timeouts += error.message === "timeout"));
+        window.socket.io.timeout(500).reconnectionDelay(100).reconnectionDelayMax(100);
+        window.socket.io.engine.close();
+    ''')
+
+    try:
+        if silent == 'server':
+            screen.wait_for(lambda: screen.selenium.execute_script('return window.timeouts;') >= 4)
+        else:
+            screen.wait_for(lambda: screen.selenium.execute_script('return window.documentId;') != document_id)
+    finally:
+        outage.clear()  # otherwise the hanging requests would block the shutdown of the server
+    screen.wait_for_js('window.socket?.connected', True)
+    if silent == 'server':
+        assert screen.selenium.execute_script('return window.documentId;') == document_id
+        assert screen.find_by_tag('input').get_attribute('value') == 'hello'
+
+
+def test_browser_notices_dead_connection_despite_long_reconnect_timeout(screen: Screen):
+    screen.ui_run_kwargs['reconnect_timeout'] = 300
+
+    @ui.page('/')
+    def page():
+        ui.label('Hello')
+
+    screen.open('/')
+    assert core.sio.eio.ping_interval + core.sio.eio.ping_timeout <= 20

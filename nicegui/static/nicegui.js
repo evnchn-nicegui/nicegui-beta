@@ -446,11 +446,18 @@ function createApp(elements, options) {
         // keep the otherwise-frozen reconnect query in sync to avoid triggering a reload (see #6019)
         options.query.next_message_id = window.nextMessageId;
       });
+      window.addEventListener("pagehide", (event) => {
+        if (event.persisted) return; // the page might come back from the back/forward cache
+        // unlike a socket message, a beacon is delivered even though the page is going away
+        navigator.sendBeacon(`${options.prefix}/_nicegui/client/${window.clientId}/leave/${window.documentId}`);
+      });
       window.did_handshake = false;
       let skipAuthProbe = false; // while probing, or once the page answered without an auth wall since the last connect
+      let pageAnswered = false; // whether the page answered while the socket kept timing out since the last connect
       const messageHandlers = {
         connect: () => {
           skipAuthProbe = false;
+          pageAnswered = false;
           function wrapFunction(originalFunction) {
             const MAX_WEBSOCKET_MESSAGE_SIZE = 1000000 - 100; // 1MB without 100 bytes of slack for the message header
             return function (...args) {
@@ -494,6 +501,20 @@ function createApp(elements, options) {
               usePollingFallback = false;
               console.log("connection timed out, falling back to polling");
               window.socket.io.opts.transports = ["polling", "websocket"];
+              return;
+            }
+            if (window.did_handshake && !pageAnswered) {
+              // reloading during an outage would lose user input, so first find out if only the socket is unreachable
+              fetch(window.location.href, {
+                headers: { "NiceGUI-Check": "connect_error" },
+                redirect: "manual",
+                signal: AbortSignal.timeout(10000),
+              })
+                .then((response) => {
+                  response.body?.cancel();
+                  pageAnswered = response.status < 500 && !window.socket.connected;
+                })
+                .catch(() => {}); // still unreachable, so probe again on the next timeout
               return;
             }
             console.log("reloading because connection timed out");
