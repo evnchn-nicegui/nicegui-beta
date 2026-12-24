@@ -86,7 +86,7 @@ class Event(Generic[P]):
             func=callback,
             expect_args=helpers.expects_arguments(callback) or (
                 isinstance(getattr(callback, '__self__', None), Event) and
-                getattr(callback, '__name__', None) in {'emit', 'call'}
+                getattr(callback, '__name__', None) in {'emit', 'emit_locally', 'call'}
             ) if expect_args is None else expect_args,
             filepath=frame.f_code.co_filename,
             line=frame.f_lineno,
@@ -114,6 +114,17 @@ class Event(Generic[P]):
 
     def emit(self, *args: P.args, **kwargs: P.kwargs) -> None:
         """Fire the event without waiting for the subscribed callbacks to complete."""
+        self.emit_locally(*args, **kwargs)
+
+    def emit_locally(self, *args: P.args, **kwargs: P.kwargs) -> None:
+        """Fire the event for the subscribers in this process only.
+
+        For a plain ``Event`` this is the same as ``emit``.
+        A subclass can override ``emit`` to forward the event to other processes
+        and use this method for the events which it receives from there.
+
+        *Added in version 4.3.0*
+        """
         for callback in list(self.callbacks):  # a callback might unsubscribe (e.g. by deleting a client) during the emit
             _invoke_and_forget(callback, *args, **kwargs)
 

@@ -212,6 +212,34 @@ async def test_chaining_events(user: User):
     await user.should_see('Hello')
 
 
+async def test_emit_locally_does_not_forward(user: User):
+    forwarded = []
+
+    class ForwardingEvent(Event[str]):
+        def emit(self, *args, **kwargs) -> None:
+            super().emit(*args, **kwargs)
+            forwarded.append(args)
+
+    event = ForwardingEvent()
+    received = Event[str]()
+    received.subscribe(event.emit_locally)
+
+    @ui.page('/')
+    def page():
+        ui.button('Send', on_click=lambda: event.emit('from here'))
+        ui.button('Receive', on_click=lambda: received.emit('from elsewhere'))
+        event.subscribe(ui.notify)
+
+    await user.open('/')
+    user.find('Send').click()
+    await user.should_see('from here')
+    assert forwarded == [('from here',)]
+
+    user.find('Receive').click()
+    await user.should_see('from elsewhere')
+    assert forwarded == [('from here',)]
+
+
 def test_reconnect(screen: Screen):
     event: Event[Any] = Event()
 
