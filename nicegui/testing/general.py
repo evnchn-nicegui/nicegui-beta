@@ -50,6 +50,7 @@ def prepare_simulation() -> None:
         prod_js=True,
         show_welcome_message=False,
         markdown=False,
+        ssr=False,
     )
 
 

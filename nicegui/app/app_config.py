@@ -43,6 +43,7 @@ class AppConfig:
     prod_js: bool = field(init=False)
     show_welcome_message: bool = field(init=False)
     markdown: bool = field(init=False)
+    ssr: bool = field(init=False)
     _has_run_config: bool = False
 
     def add_run_config(self,
@@ -62,6 +63,7 @@ class AppConfig:
                        prod_js: bool,
                        show_welcome_message: bool,
                        markdown: bool,
+                       ssr: bool,
                        ) -> None:
         """Add the run config to the app config."""
         self.reload = reload
@@ -79,6 +81,7 @@ class AppConfig:
         self.prod_js = prod_js
         self.show_welcome_message = show_welcome_message
         self.markdown = markdown
+        self.ssr = ssr
         self._has_run_config = True
 
     @property

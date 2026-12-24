@@ -228,6 +228,7 @@ class Client:
         if html_lang is None:
             # keep Quasar's lang plugin from adding a lang attribute to the html tag when no language is configured
             quasar_config = {**quasar_config, 'lang': {'noHtmlAttrs': True, **quasar_config.get('lang', {})}}
+        ssr = self._render_on_server(elements, prefix, language, quasar_config) if self.page.resolve_ssr() else None
         return templates.TemplateResponse(
             request=request,
             name='index.html',
@@ -259,10 +260,21 @@ class Client:
                 'socket_io_js_query_params': socket_io_js_query_params,
                 'socket_io_js_extra_headers': core.app.config.socket_io_js_extra_headers,
                 'socket_io_js_transports': core.app.config.socket_io_js_transports,
+                'ssr': ssr,
             },
             status_code=status_code,
             headers={'Cache-Control': 'no-store', 'X-NiceGUI-Content': 'page'},
         )
+
+    def _render_on_server(self, elements: str, prefix: str, language: str, quasar_config: dict) -> dict | None:
+        try:
+            from .ssr import render_page  # pylint: disable=import-outside-toplevel
+            return render_page(self, elements, prefix=prefix, language=language, quasar_config=quasar_config)
+        except ImportError:
+            log.error('Server-side rendering is not available. Please run "pip install nicegui[ssr]".')
+        except Exception:
+            log.exception(f'Server-side rendering of {self.page.path} failed')
+        return None
 
     def resolve_title(self) -> str:
         """Return the title of the page."""

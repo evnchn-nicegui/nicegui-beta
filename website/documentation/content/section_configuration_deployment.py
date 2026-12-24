@@ -316,6 +316,26 @@ doc.text('', '''
 ''')
 
 
+doc.text('Server-Side Rendering', '''
+    By default, a page is empty until JavaScript has been loaded and Vue has built its content.
+    With `ui.run(ssr=True)` or `@ui.page('/', ssr=True)` the server puts the initial content into the HTML,
+    so that visitors with a slow connection see it earlier and crawlers can read it without running JavaScript.
+    The page becomes interactive once Vue has replaced the content with its own.
+    On slow connections this happens a bit later than without server-side rendering,
+    because the fonts for the visible content are loaded at the same time as the JavaScript files.
+
+    This experimental feature needs additional packages, which you can install with `pip install nicegui[ssr]`.
+    Elements that depend on a JavaScript library, such as charts, maps and 3D scenes, still appear with JavaScript only.
+    JavaScript expressions in props (e.g. `:options`) and slot templates are evaluated on the server as well,
+    in a V8 engine without access to the network or the file system.
+    All visitors share this engine, so expressions should not store anything in global variables.
+    Rendering happens on the event loop, so other clients wait until it is done:
+    a few milliseconds for a small page, but more than 100 ms for one with thousands of elements.
+
+    *Added in version 4.3.0*
+''')
+
+
 doc.text('Running multiple instances', '''
     NiceGUI runs in a single process and does not support multiple Uvicorn or Gunicorn workers.
     Thanks to async/await, this is sufficient for most apps.

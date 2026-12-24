@@ -17,7 +17,7 @@ export default {
     };
   },
   mounted() {
-    setTimeout(() => this.compute_src(), 0); // wait for window.path_prefix to be set in app.mounted()
+    this.compute_src();
   },
   updated() {
     this.compute_src();

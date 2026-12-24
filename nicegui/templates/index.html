@@ -92,8 +92,56 @@
       }
     </style>
     {% endif %}
+    <!-- prevent Prettier from removing this line -->
+    {% if ssr %}
+    <style>
+      {{ ssr.css | safe }}
+      /* emulate what Quasar computes in the browser until Vue replaces the content and sets "data-v-app" */
+      @layer theme {
+        #app:not([data-v-app]) {
+          .q-layout {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh !important;
+          }
+          .q-header {
+            position: sticky !important;
+          }
+          .q-page-container {
+            flex-grow: 1;
+            padding-top: 0 !important;
+          }
+          .q-page {
+            min-height: 0 !important;
+          }
+          .q-drawer:not(.q-layout--prevent-focus) {
+            transform: none !important;
+          }
+          @media (max-width: 1023px) {
+            .q-drawer {
+              display: none !important;
+            }
+            .q-page-container {
+              padding-left: 0 !important;
+              padding-right: 0 !important;
+            }
+          }
+        }
+        .nicegui-ssr .q-img__image {
+          opacity: 1 !important;
+          transition: none !important;
+        }
+        .nicegui-ssr .q-img__loading {
+          visibility: hidden;
+        }
+      }
+    </style>
+    {% for url in ssr.stylesheets %}
+    <link rel="stylesheet" href="{{ url }}" data-{{ url.split("/")[-1].replace(".", "-") }} />
+    {% endfor %}
+    {% endif %}
   </head>
-  <body>
+  <body{% if ssr %} class="body--{{ 'dark' if ssr.dark else 'light' }}" style="{{ ssr.body_style }}"{% endif %}>
     <script defer src="{{ prefix | safe }}/_nicegui/{{version}}/static/socket.io.min.js"></script>
     {% if tailwind %}
     <script defer src="{{ prefix | safe }}/_nicegui/{{version}}/static/tailwindcss.min.js"></script>
@@ -118,6 +166,7 @@
     <script defer src="{{ prefix | safe }}/_nicegui/{{version}}/static/lang/{{ language }}.umd.prod.js"></script>
     {{ body_html | safe }}
 
+    {% if not ssr %}
     <style id="esm-fallback-style">
       #esm-fallback {
         display: flex;
@@ -146,7 +195,22 @@
         document.getElementById("esm-fallback").style.display = "none";
       }
     </script>
-    <div id="app" {% if unocss %}class="nicegui-unocss-loading" {% endif %}></div>
+    {% endif %}
+    <div id="app" {% if unocss %}class="nicegui-unocss-loading" {% elif ssr %}class="nicegui-ssr" {% endif %}>{{ ssr.html | safe }}</div>
+    {% if ssr %}
+    <script>
+      {% if ssr.dark is none %}
+      if (matchMedia("(prefers-color-scheme: dark)").matches) document.body.className = "body--dark";
+      {% endif %}
+      for (const { selector, classes, style, attributes } of {{ ssr.queries | safe }}) {
+        for (const element of document.querySelectorAll(selector)) {
+          element.classList.add(...classes);
+          style.forEach((args) => element.style.setProperty(...args));
+          attributes.forEach((args) => element.setAttribute(...args));
+        }
+      }
+    </script>
+    {% endif %}
     <div id="nicegui-keep-alive-cache" style="display: none" aria-hidden="true"></div>
     <div id="popup" class="nicegui-error-popup" aria-hidden="true">
       <span>{{ translations.connection_lost }}</span>
@@ -179,7 +243,14 @@
       {{ js_imports | safe }}
       {{ vue_scripts | safe }}
 
+      {% if ssr %}
+      const scrollPosition = { left: scrollX, top: scrollY, behavior: "instant" };
+      {% endif %}
       app.mount("#app");
+      {% if ssr %}
+      Vue.nextTick(() => window.scrollTo(scrollPosition));
+      setTimeout(() => document.querySelector(".nicegui-ssr")?.classList.remove("nicegui-ssr"), 1000);
+      {% endif %}
 
       // Scroll to fragment after Vue mounts (browser's native scroll may have failed if element wasn't ready)
       if (window.location.hash) {

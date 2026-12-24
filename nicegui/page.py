@@ -32,6 +32,7 @@ class page:
                  response_timeout: float = 3.0,
                  reconnect_timeout: float | None = None,
                  markdown: bool | None = None,
+                 ssr: bool | None = None,
                  api_router: APIRouter | None = None,
                  **kwargs: Any,
                  ) -> None:
@@ -61,6 +62,8 @@ class page:
         :param reconnect_timeout: maximum time the server waits for the browser to reconnect (defaults to ``reconnect_timeout`` argument of ``run`` command)
         :param markdown: whether to serve a Markdown representation when a client sends ``Accept: text/markdown``
             (experimental, defaults to ``markdown`` argument of ``run`` command, *added in version 3.11.0*)
+        :param ssr: whether to render the initial content on the server, so that it is visible before JavaScript runs
+            (experimental, needs ``pip install nicegui[ssr]``, defaults to ``ssr`` argument of ``run`` command, *added in version 4.3.0*)
         :param api_router: APIRouter instance to use, can be left ``None`` to use the default
         :param \*\*kwargs: additional keyword arguments passed to FastAPI's @app.get method
         """
@@ -75,6 +78,7 @@ class page:
         self.api_router = api_router or core.app.router
         self.reconnect_timeout = reconnect_timeout
         self.markdown = markdown
+        self.ssr = ssr
         self._endpoint: Callable[..., Any] | None = None
         self._resolved_path: str | None = None
 
@@ -115,6 +119,13 @@ class page:
         *Added in version 3.11.0*
         """
         return self.markdown if self.markdown is not None else core.app.config.markdown
+
+    def resolve_ssr(self) -> bool:
+        """Return whether the initial content of the page should be rendered on the server.
+
+        *Added in version 4.3.0*
+        """
+        return self.ssr if self.ssr is not None else core.app.config.ssr
 
     def __call__(self, func: Callable[..., Any]) -> Callable[..., Any]:
         # make sure only the latest route definition is used, but keep routes for other HTTP methods on the same path

@@ -80,6 +80,7 @@ def run(root: Callable | None = None, *,
         session_middleware_kwargs: dict[str, Any] | None = None,
         show_welcome_message: bool = True,
         markdown: bool = False,
+        ssr: bool = False,
         **kwargs: Any,
         ) -> None:
     r"""ui.run
@@ -123,6 +124,8 @@ def run(root: Callable | None = None, *,
     :param show_welcome_message: whether to show the welcome message (default: ``True``)
     :param markdown: whether to serve a Markdown representation when a client sends ``Accept: text/markdown``
         (experimental, default: ``False``, can be overwritten per page, *added in version 3.11.0*)
+    :param ssr: whether to render the initial content on the server, so that it is visible before JavaScript runs
+        (experimental, needs ``pip install nicegui[ssr]``, default: ``False``, can be overwritten per page, *added in version 4.3.0*)
     :param \*\*kwargs: additional keyword arguments are passed to ``uvicorn.run``
     """
     if core.script_mode:
@@ -176,6 +179,7 @@ def run(root: Callable | None = None, *,
         prod_js=prod_js,
         show_welcome_message=show_welcome_message,
         markdown=markdown,
+        ssr=ssr,
     )
     core.root = root
     core.app.config.endpoint_documentation = endpoint_documentation

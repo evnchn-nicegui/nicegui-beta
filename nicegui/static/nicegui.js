@@ -412,6 +412,7 @@ function createApp(elements, options) {
   Object.entries(elements).forEach(([_, element]) => replaceUndefinedAttributes(element));
   setInterval(() => ack(), 3000);
   initUnoCss();
+  window.path_prefix = options.prefix;
   return (app = Vue.createApp({
     data() {
       return {
@@ -426,7 +427,6 @@ function createApp(elements, options) {
       window.documentId = createRandomUUID();
       window.clientId = options.query.client_id;
       const url = (window.location.protocol === "https:" ? "wss://" : "ws://") + window.location.host;
-      window.path_prefix = options.prefix;
       window.nextMessageId = options.query.next_message_id;
       window.ackedMessageId = -1;
       options.query.document_id = window.documentId;
