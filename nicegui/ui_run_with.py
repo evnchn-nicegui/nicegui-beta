@@ -36,6 +36,7 @@ def run_with(
     on_air: str | Literal[True] | None = None,
     tailwind: bool = True,
     unocss: Literal['mini', 'wind3', 'wind4'] | None = None,
+    look: Literal['modern'] | None = None,
     prod_js: bool = True,
     storage_secret: str | None = None,
     session_middleware_kwargs: dict[str, Any] | None = None,
@@ -61,6 +62,7 @@ def run_with(
     :param on_air: tech preview: `allows temporary remote access <https://nicegui.io/documentation/section_configuration_deployment#nicegui_on_air>`_ if set to ``True`` (default: disabled)
     :param tailwind: whether to use Tailwind CSS (experimental, default: ``True``)
     :param unocss: use UnoCSS with the specified preset instead of Tailwind CSS (default: ``None``, options: "mini", "wind3", "wind4", *added in version 3.7.0*)
+    :param look: restyle all elements without changing their API (default: ``None`` for Quasar's Material design, options: "modern", *added in version 4.3.0*)
     :param prod_js: whether to use the production version of Vue and Quasar dependencies (default: ``True``)
     :param storage_secret: secret key for browser-based storage (default: ``None``, a value is required to enable ``app.storage.user`` and ``app.storage.browser``)
     :param session_middleware_kwargs: additional keyword arguments passed to SessionMiddleware that creates the session cookies used for browser-based storage
@@ -97,6 +99,7 @@ def run_with(
         message_history_length=message_history_length,
         tailwind=tailwind,
         unocss=unocss,
+        look=look,
         prod_js=prod_js,
         show_welcome_message=show_welcome_message,
         cache_control_directives=cache_control_directives,

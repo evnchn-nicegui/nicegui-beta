@@ -1,0 +1,835 @@
+/*
+ * The "modern" look: ui.run(look="modern")
+ *
+ * Everything lives in the "nicegui" layer, so it wins over Quasar while Tailwind classes, custom CSS and inline styles
+ * still win over it. Only the "overrides" block at the end needs "!important" to beat Quasar's own important rules.
+ */
+@layer nicegui {
+  /* design tokens; set them on "body" to customize the look */
+  body {
+    --nicegui-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --nicegui-radius: 0.5rem;
+    --nicegui-page: #f7f8fa;
+    --nicegui-surface: #fff;
+    --nicegui-text: #14181f;
+    --nicegui-text-muted: #59616e;
+    --nicegui-hover: rgb(20 40 80 / 0.055);
+    --nicegui-border: rgb(20 40 80 / 0.12);
+    --nicegui-control-border: #868e9b; /* 3:1 on page and surface */
+    --nicegui-shadow: 0 1px 2px rgb(20 40 80 / 0.06);
+    --nicegui-shadow-popup: 0 4px 8px -2px rgb(20 40 80 / 0.08), 0 16px 32px -8px rgb(20 40 80 / 0.18);
+
+    --q-primary: #1f69b3;
+    --q-secondary: #0f766e;
+    --q-accent: #7c3aed;
+    --q-positive: #15803d;
+    --q-negative: #cf222e;
+    --q-info: #0b6e99;
+    --q-warning: #f5b31b;
+    --q-dark: #171b22;
+    --q-dark-page: #0d1015;
+
+    font-family: var(--nicegui-font);
+    color: var(--nicegui-text);
+    background: var(--nicegui-page);
+    -webkit-font-smoothing: antialiased;
+  }
+  body.body--dark,
+  body:not(.body--dark) :is(.q-dark, .q-field--dark) {
+    --nicegui-page: var(--q-dark-page);
+    --nicegui-surface: var(--q-dark);
+    --nicegui-text: #eceff4;
+    --nicegui-text-muted: #9aa4b2;
+    --nicegui-hover: rgb(200 220 255 / 0.08);
+    --nicegui-border: rgb(200 220 255 / 0.13);
+    --nicegui-control-border: #6b7584;
+    --nicegui-shadow: none;
+    --nicegui-shadow-popup: 0 16px 32px -8px rgb(0 0 0 / 0.7);
+  }
+  body.body--dark {
+    --q-primary: #69aae6;
+    --q-secondary: #2dd4bf;
+    --q-accent: #b197fc;
+    --q-positive: #4cc977;
+    --q-negative: #f85149;
+    --q-info: #56c2ec;
+    --q-warning: #f8c146;
+
+    color: var(--nicegui-text);
+    background: var(--nicegui-page);
+  }
+  .q-dark {
+    color: var(--nicegui-text);
+  }
+
+  /* typography */
+  .text-h1,
+  .text-h2,
+  .text-h3,
+  .text-h4,
+  .text-h5,
+  .text-h6,
+  .nicegui-markdown :is(h1, h2, h3, h4, h5, h6) {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  .text-h6 {
+    font-size: 1.125rem;
+    letter-spacing: -0.01em;
+  }
+  .nicegui-markdown h1 {
+    font-size: 2.25rem;
+    line-height: 2.5rem;
+  }
+  .nicegui-markdown h2 {
+    font-size: 1.625rem;
+    line-height: 2rem;
+  }
+  .nicegui-markdown h3 {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+  .nicegui-markdown :is(h4, h5, h6) {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+  .text-subtitle1,
+  .text-subtitle2,
+  .text-body1,
+  .text-body2,
+  .text-caption {
+    letter-spacing: normal;
+  }
+  .nicegui-link,
+  .nicegui-markdown a:any-link {
+    color: var(--q-primary);
+    text-underline-offset: 0.2em;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+  .nicegui-link:hover,
+  .nicegui-markdown a:hover {
+    opacity: 1;
+    text-decoration-color: currentColor;
+  }
+
+  /* hover and press */
+  .q-ripple,
+  .q-focus-helper::before,
+  .q-focus-helper::after {
+    display: none;
+  }
+  .q-hoverable:hover > .q-focus-helper,
+  .q-focusable:focus-visible > .q-focus-helper,
+  .q-manual-focusable--focused > .q-focus-helper {
+    background: currentColor;
+    opacity: 0.1;
+  }
+
+  /* surfaces */
+  .q-card,
+  .q-table__card,
+  .q-stepper,
+  .q-date,
+  .q-time,
+  .q-uploader,
+  .q-menu,
+  .q-notification {
+    --on-color: initial;
+    color: var(--nicegui-text);
+    background: var(--nicegui-surface);
+    border: 1px solid var(--nicegui-border);
+    border-radius: calc(1.5 * var(--nicegui-radius));
+    box-shadow: var(--nicegui-shadow);
+  }
+  :is(.q-card--flat, .q-table--flat, .q-stepper--flat):not(.q-card--bordered, .q-table--bordered, .q-stepper--bordered) {
+    border-color: transparent;
+  }
+  :is(.q-card--square, .q-table--square) {
+    border-radius: 0;
+  }
+  .nicegui-card:not(.nicegui-card-tight) {
+    padding: calc(1.25 * var(--nicegui-default-padding));
+  }
+  .q-tab-panels {
+    background: none;
+  }
+  .q-separator {
+    background: var(--nicegui-border);
+  }
+
+  /* buttons */
+  .q-btn {
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .q-btn--rectangle:not(.q-btn--rounded, .q-btn--square, .q-btn-group > *),
+  .q-btn-group:not(.q-btn-group--rounded, .q-btn-group--square) {
+    border-radius: var(--nicegui-radius);
+  }
+  .q-btn:not(.q-btn--fab, .q-btn--fab-mini) .q-icon {
+    font-size: 1.35em;
+  }
+  .q-btn .on-left {
+    margin-inline-end: 0.4em;
+  }
+  .q-btn .on-right {
+    margin-inline-start: 0.4em;
+  }
+  .q-btn--round {
+    min-width: 2.572em;
+    min-height: 2.572em;
+  }
+  .q-btn--round.q-btn--dense {
+    min-width: 2.2em;
+    min-height: 2.2em;
+  }
+  .q-btn--actionable:active {
+    translate: 0 1px;
+  }
+  .q-btn--standard::before,
+  .q-btn--actionable.q-btn--standard:active::before {
+    box-shadow: var(--nicegui-shadow);
+  }
+  .q-btn--standard:not([class*="bg-"], [style*="background"]) {
+    background: var(--nicegui-surface);
+  }
+  .q-btn--standard:not([class*="bg-"], [style*="background"])::before,
+  .q-btn--standard.bg-dark::before {
+    border: 1px solid var(--nicegui-border);
+  }
+  .q-btn--outline::before {
+    border-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  /* segmented controls */
+  .q-btn-group {
+    box-shadow: none;
+  }
+  .q-btn-toggle {
+    gap: 2px;
+    padding: 3px;
+    background: var(--nicegui-hover);
+  }
+  .q-btn-toggle > .q-btn.q-btn-item {
+    min-height: 2.15em;
+    border-radius: calc(var(--nicegui-radius) - 2px);
+  }
+  .q-btn-toggle > .q-btn:not([class*="bg-"]) {
+    color: var(--nicegui-text-muted);
+    background: none;
+  }
+  .q-btn-toggle > .q-btn:not([class*="bg-"])::before {
+    border: 0;
+  }
+
+  /* badges and chips */
+  .q-badge {
+    padding: 0.25em 0.6em;
+    border-radius: 1em;
+    font-weight: 500;
+  }
+  .q-chip {
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+  .q-chip .q-chip__icon {
+    color: inherit;
+  }
+  .q-chip:not([class*="bg-"], [style*="background"]) {
+    color: inherit;
+    background: var(--nicegui-hover);
+  }
+
+  /* text fields: the label sits above a bordered box */
+  .q-field {
+    --field-label: 0px;
+    --field-height: 2.25rem;
+  }
+  .q-field--labeled {
+    --field-label: 1.5rem;
+  }
+  .q-field--dense {
+    --field-height: 1.875rem;
+  }
+  .q-field .q-field__control {
+    isolation: isolate;
+    height: calc(var(--field-label) + var(--field-height));
+    min-height: calc(var(--field-label) + var(--field-height));
+    padding: 0 0.75rem;
+    color: inherit; /* the label sits on the surrounding surface */
+    background: none;
+    border-radius: var(--nicegui-radius);
+    box-shadow: none;
+  }
+  .q-field .q-field__control:not([class*="text-"])::before {
+    color: var(--q-primary);
+  }
+  .q-field--auto-height .q-field__control,
+  .q-textarea .q-field__control {
+    height: auto;
+  }
+  .q-field .q-field__control::before {
+    z-index: -1;
+    top: var(--field-label);
+    background: var(--nicegui-surface);
+    border: 1px solid var(--nicegui-control-border);
+    opacity: 1;
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s;
+  }
+  .q-field .q-field__control:hover::before {
+    border-color: var(--nicegui-text-muted);
+  }
+  .q-field .q-field__control::after {
+    display: none;
+  }
+  .q-field.q-field--highlighted .q-field__control::before {
+    border-color: currentColor;
+    box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+  }
+  .q-field.q-field--error:not(.q-field--focused) .q-field__control::before {
+    box-shadow: none;
+  }
+  .q-field--rounded .q-field__control {
+    border-radius: 2rem;
+  }
+  :is(.q-field--filled, .q-field--standout):not(.q-field--highlighted) .q-field__control::before {
+    background: var(--nicegui-hover);
+    border-color: transparent;
+  }
+  .q-field .q-field__control[class*="bg-"]::before {
+    background: inherit;
+    background-clip: border-box;
+  }
+  .q-field .q-field__control[class*="bg-"] :is(.q-field__native, .q-field__input) {
+    color: var(--on-color, var(--nicegui-text));
+  }
+  .q-field--borderless .q-field__control {
+    padding: 0;
+  }
+  .q-field--borderless .q-field__control::before {
+    display: none;
+  }
+  .q-field--disabled .q-field__control::before,
+  .q-field--readonly .q-field__control::before {
+    background: var(--nicegui-hover);
+    border-style: solid;
+    border-color: var(--nicegui-border);
+  }
+  .q-field .q-field__control-container {
+    position: static; /* let the label start at the control instead of behind a prepended icon */
+    padding-top: var(--field-label);
+    padding-bottom: 0;
+  }
+  .q-field .q-field__shadow {
+    inset: auto;
+  }
+  .q-field .q-field__label {
+    top: 0;
+    inset-inline-start: 0;
+    max-width: 100%;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: normal;
+    transform: none;
+    transition: none;
+    animation: none;
+  }
+  .q-field .q-field__label,
+  .q-field--dark:not(.q-field--highlighted) .q-field__label {
+    color: inherit;
+  }
+  .q-field .q-field__control[class*="text-"]:not(.text-white) .q-field__label {
+    color: var(--on-color, var(--nicegui-text));
+  }
+  .q-field--rounded .q-field__label {
+    inset-inline-start: 0.75rem;
+  }
+  .q-field :is(.q-field__native, .q-field__prefix, .q-field__suffix, .q-field__input) {
+    min-height: 0;
+    padding: 0;
+    line-height: 1.5rem;
+    letter-spacing: normal;
+    color: var(--nicegui-text);
+    opacity: 1;
+  }
+  .q-field :is(.q-field__prefix, .q-field__suffix),
+  .q-field :is(.q-field__native, .q-field__input)::placeholder {
+    color: var(--nicegui-text-muted);
+    opacity: 1;
+  }
+  .q-field--auto-height .q-field__native {
+    min-height: var(--field-height);
+  }
+  .q-field .q-field__marginal {
+    height: var(--field-height);
+    font-size: 1.25rem;
+    color: var(--nicegui-text-muted);
+  }
+  .q-field .q-field__control > .q-field__marginal,
+  .q-field :is(.q-field__before, .q-field__after) {
+    margin-top: var(--field-label);
+  }
+  .q-field .q-field__prepend {
+    padding-inline-end: 0.5rem;
+  }
+  .q-field .q-field__append {
+    padding-inline-start: 0.5rem;
+  }
+  .q-field__marginal .q-btn {
+    min-width: 0;
+    min-height: 0;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-end: -0.375rem;
+    font-size: 0.75rem;
+  }
+  .q-field .q-field__bottom {
+    padding: 0.375rem 0 0;
+    font-size: 0.75rem;
+    color: color-mix(in srgb, currentColor 85%, transparent);
+  }
+  .q-field--error .q-field__bottom {
+    color: var(--q-negative);
+  }
+  .q-textarea .q-field__native {
+    padding: 0.375rem 0;
+    min-height: calc(2 * var(--field-height));
+  }
+
+  /* checkboxes, radio buttons and switches */
+  .q-checkbox,
+  .q-radio,
+  .q-toggle {
+    min-height: 1.75rem; /* comfortable target size */
+  }
+  :is(.q-checkbox, .q-radio, .q-toggle):not(.disabled) .q-checkbox__inner::before,
+  :is(.q-checkbox, .q-radio, .q-toggle):not(.disabled) .q-radio__inner::before,
+  :is(.q-checkbox, .q-radio, .q-toggle):not(.disabled) .q-toggle__thumb::before {
+    display: none;
+  }
+  .q-checkbox__inner,
+  .q-radio__inner {
+    width: 0.45em;
+    min-width: 0.45em;
+    height: 0.45em;
+    color: var(--nicegui-control-border);
+    border-radius: 0.1em;
+  }
+  .q-radio__inner {
+    border-radius: 50%;
+  }
+  .q-checkbox__bg,
+  .q-radio__bg {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--nicegui-surface);
+    border: 1px solid currentColor;
+    border-radius: inherit;
+  }
+  .q-checkbox__inner:is(.q-checkbox__inner--truthy, .q-checkbox__inner--indet),
+  .q-radio__inner--truthy {
+    color: var(--q-primary);
+  }
+  :is(.q-checkbox__inner--truthy, .q-checkbox__inner--indet) .q-checkbox__bg,
+  .q-radio__inner--truthy .q-radio__bg {
+    background: currentColor;
+  }
+  .q-checkbox__svg {
+    scale: 0.8;
+  }
+  .q-radio__bg path:first-child {
+    fill: none;
+  }
+  .q-radio__check {
+    fill: var(--nicegui-surface);
+  }
+  .q-toggle__inner {
+    width: 0.8em;
+    min-width: 0.8em;
+    height: 0.45em;
+    padding: 0;
+    color: var(--nicegui-control-border);
+    border-radius: 1em;
+  }
+  .q-toggle__inner--truthy {
+    color: var(--q-primary);
+  }
+  .q-toggle__inner .q-toggle__track {
+    height: 100%;
+    border: 0;
+    border-radius: 1em;
+    opacity: 1;
+  }
+  .q-toggle__thumb {
+    top: 0.05em;
+    inset-inline-start: 0.05em;
+    width: 0.35em;
+    height: 0.35em;
+    color: #fff;
+  }
+  .q-toggle .q-toggle__inner--indet .q-toggle__thumb {
+    inset-inline-start: 0.225em;
+  }
+  .q-toggle .q-toggle__inner--truthy .q-toggle__thumb {
+    inset-inline-start: 0.4em;
+  }
+  .q-toggle .q-toggle__thumb::after {
+    background: currentColor;
+    border: 0;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  }
+  .q-toggle .q-toggle__thumb .q-icon {
+    font-size: 0.25em;
+  }
+  :is(.q-checkbox__label, .q-radio__label, .q-toggle__label):not(:empty) {
+    padding-inline: 0.5rem;
+  }
+
+  /* sliders and progress */
+  .q-slider__track,
+  .q-slider--dark .q-slider__track {
+    background: var(--nicegui-border);
+  }
+  .q-slider__inner,
+  .q-slider--dark .q-slider__inner {
+    background: none;
+  }
+  .q-slider__thumb-shape path {
+    fill: var(--nicegui-surface);
+  }
+  .q-slider--focus .q-slider__focus-ring,
+  .q-slider.q-slider--editable .q-slider__track-container:hover .q-slider__focus-ring {
+    opacity: 0.25;
+  }
+  .q-linear-progress {
+    border-radius: 1em;
+  }
+  .q-linear-progress__track {
+    opacity: 1;
+    background: var(--nicegui-border);
+  }
+  .q-linear-progress > .absolute-center {
+    padding: 0 0.5rem;
+    font-size: 0.75rem !important; /* the value label has an inline font size */
+    --on-color: var(--nicegui-text);
+    font-variant-numeric: tabular-nums;
+    line-height: 1rem;
+    background: var(--nicegui-surface);
+    border-radius: 1em;
+  }
+
+  /* tabs */
+  .q-tabs:not(.q-tabs--vertical, .q-header *) {
+    box-shadow: inset 0 -1px var(--nicegui-border);
+  }
+  .q-tab {
+    min-height: 2.5rem;
+    text-transform: none;
+  }
+  .q-tab--full {
+    min-height: 3.75rem;
+  }
+  .q-tab__icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    font-size: 1.25rem;
+  }
+  .q-tab--inactive {
+    opacity: 1;
+    color: color-mix(in srgb, currentColor 85%, transparent);
+  }
+  .q-tab--inactive:hover {
+    color: inherit;
+  }
+
+  /* tables */
+  .q-table__title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .q-table th {
+    font-size: 0.8125rem;
+    color: var(--nicegui-text-muted);
+  }
+  .q-table tbody td {
+    font-size: 0.875rem;
+  }
+  .q-table__container:not(.q-table--dense) :is(thead tr, tbody td) {
+    height: 2.75rem;
+  }
+  .q-table__container:not(.q-table--dense, .q-table--grid) > .q-table__top {
+    padding: 1.25rem 1.25rem 0.75rem;
+  }
+  .q-table__container:not(.q-table--dense) :is(th, td):first-child {
+    padding-inline-start: 1.25rem;
+  }
+  .q-table__container:not(.q-table--dense) :is(th, td):last-child {
+    padding-inline-end: 1.25rem;
+  }
+  .q-table--dark .q-table__bottom,
+  .q-table__bottom:not(.q-table__bottom--nodata),
+  .q-table :is(thead, tr, th, td),
+  .q-table--dark :is(thead, tr, th, td) {
+    border-color: var(--nicegui-border);
+  }
+  .q-table tbody td::before,
+  .q-table--dark tbody td::before {
+    background: var(--nicegui-hover);
+  }
+  .q-table tbody td::after,
+  .q-table--dark tbody td::after {
+    background: color-mix(in srgb, var(--q-primary) 10%, transparent);
+  }
+  .q-table__bottom {
+    padding-inline: 1.25rem;
+    color: var(--nicegui-text-muted);
+  }
+
+  /* stepper, date picker and upload */
+  .q-stepper__tab:not(.q-stepper__tab--active, .q-stepper__tab--done, .q-stepper__tab--error) {
+    color: var(--nicegui-text-muted);
+  }
+  :is(.q-date__header, .q-time__header, .q-uploader__header):not([class*="bg-"]) {
+    color: inherit;
+    background: none;
+    border-bottom: 1px solid var(--nicegui-border);
+  }
+  .q-date__header-title-label {
+    font-size: 1.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  [class*="--landscape"] :is(.q-date__header, .q-time__header) {
+    border-bottom: 0;
+  }
+  .q-time__header {
+    font-weight: 400;
+  }
+  .q-time__header-ampm {
+    letter-spacing: normal;
+  }
+  .q-time__container-child {
+    background: var(--nicegui-hover);
+  }
+  .q-date__header-link:not(.q-date__header-link--active),
+  .q-time__link:not(.q-time__link--active, :hover, :focus),
+  .q-date__calendar-weekdays > div {
+    opacity: 0.75;
+  }
+
+  /* menus, dialogs, notifications and tooltips */
+  .q-menu,
+  .q-notification,
+  .q-dialog__inner > div {
+    box-shadow: var(--nicegui-shadow-popup);
+  }
+  .q-menu {
+    padding: 0.25rem;
+    border-radius: calc(1.25 * var(--nicegui-radius));
+  }
+  .q-menu .q-item {
+    min-height: 2.125rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: calc(var(--nicegui-radius) - 2px);
+  }
+  .q-menu .q-item--active {
+    font-weight: 500;
+  }
+  .q-menu > :is(.q-date, .q-time, .q-color-picker) {
+    border: 0;
+    box-shadow: none;
+  }
+  .q-dialog__inner > div {
+    border-radius: calc(1.75 * var(--nicegui-radius));
+  }
+  .q-dialog__inner > .nicegui-card:not(.nicegui-card-tight) {
+    padding: calc(1.5 * var(--nicegui-default-padding));
+  }
+  .q-dialog__backdrop {
+    background: rgb(8 12 20 / 0.45);
+  }
+  .q-notification__icon,
+  .q-notification__spinner {
+    font-size: 1.25rem;
+  }
+  .q-notification__actions {
+    color: inherit;
+  }
+  .q-tooltip--style {
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--nicegui-page);
+    background: var(--nicegui-text);
+    border-radius: calc(var(--nicegui-radius) - 2px);
+  }
+
+  /* chat messages; Quasar uses the text color of the bubble as its background */
+  .q-message-text {
+    padding: 0.5rem 0.75rem;
+    line-height: 1.5;
+    border-radius: calc(1.5 * var(--nicegui-radius));
+  }
+  .q-message-text:last-child {
+    min-height: 0;
+  }
+  .q-message-text:last-child::before {
+    display: none;
+  }
+  .q-message-text--received {
+    color: color-mix(in srgb, var(--nicegui-surface), var(--nicegui-text) 9%);
+  }
+  .q-message-text--sent {
+    color: var(--q-primary);
+  }
+  .q-message-stamp {
+    opacity: 1;
+  }
+
+  /* page layout; headers with their own background keep Quasar's white text */
+  .q-layout__section--marginal:not([class*="bg-"], [style*="background"]) {
+    --on-color: var(--nicegui-text);
+    color: var(--nicegui-text);
+    background: var(--nicegui-surface);
+  }
+  .q-header {
+    border-bottom: 1px solid var(--nicegui-border);
+  }
+  .q-footer {
+    border-top: 1px solid var(--nicegui-border);
+  }
+  .q-drawer {
+    color: var(--nicegui-text);
+    background: var(--nicegui-surface);
+  }
+  .q-drawer--left {
+    border-inline-end: 1px solid var(--nicegui-border);
+  }
+  .q-drawer--right {
+    border-inline-start: 1px solid var(--nicegui-border);
+  }
+  .q-drawer .q-item {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: var(--nicegui-radius);
+  }
+  .nicegui-code,
+  .nicegui-log {
+    background: var(--nicegui-surface);
+    border: 1px solid var(--nicegui-border);
+    border-radius: var(--nicegui-radius);
+    outline: 0;
+    box-shadow: none;
+  }
+
+  /*
+   * Text on brand colors is black or white, whichever is readable: at least 4.5:1 for any color.
+   * "--on-color" passes it on to white text further down, until another surface resets it.
+   */
+  [class*="bg-"]:where(:not(.bg-transparent)),
+  [style*="background"] {
+    --on-color: initial;
+  }
+  .bg-primary,
+  :is(.q-time__clock-position--active, .q-time__now-button):not([class*="bg-"]) {
+    --bg: var(--q-primary);
+  }
+  .bg-secondary {
+    --bg: var(--q-secondary);
+  }
+  .bg-accent {
+    --bg: var(--q-accent);
+  }
+  .bg-positive {
+    --bg: var(--q-positive);
+  }
+  .bg-negative {
+    --bg: var(--q-negative);
+  }
+  .bg-info {
+    --bg: var(--q-info);
+  }
+  .bg-warning {
+    --bg: var(--q-warning);
+  }
+  @supports (color: color(from red xyz-d65 x y z)) {
+    :is(.bg-primary, .bg-secondary, .bg-accent, .bg-positive, .bg-negative, .bg-info, .bg-warning),
+    :is(.q-time__clock-position--active, .q-time__now-button):not([class*="bg-"]) {
+      --y: clamp(0, (0.179 - y) * 1e6, 1);
+      --on-color: color(from var(--bg) xyz-d65 calc(0.9505 * var(--y)) var(--y) calc(1.089 * var(--y)));
+      color: var(--on-color);
+    }
+  }
+  [class*="!bg-"] {
+    --on-color: initial; /* Tailwind replaces the brand color */
+  }
+}
+
+/* these need "!important" to win over Quasar's color classes, but still lose against important Tailwind classes */
+@layer overrides {
+  /* keyboard focus */
+  :is(.q-focusable, .q-tab, .q-chip, .q-chip__icon, .q-rating__icon-container, .q-knob):focus-visible,
+  :is(.q-field__focusable-action, .nicegui-link):focus-visible,
+  :is(.q-checkbox, .q-radio, .q-toggle):focus-visible > div:first-child {
+    outline: 2px solid var(--q-primary) !important;
+    outline-offset: 2px;
+  }
+  :is(.q-tab, .q-item):focus-visible {
+    outline-color: currentColor !important;
+    outline-offset: -2px;
+  }
+  .q-btn.text-white:not([class*="bg-"]):focus-visible {
+    outline-color: currentColor !important;
+  }
+
+  /* "white" means readable: black on light brand colors, the normal text color on neutral headers */
+  .text-white {
+    color: var(--on-color, #fff) !important;
+  }
+
+  /* notifications with an icon are neutral, the icon shows the color */
+  .q-notification.text-white:not([class*="bg-"]),
+  .q-notification:is(.bg-primary, .bg-secondary, .bg-accent, .bg-positive, .bg-negative, .bg-info, .bg-warning):has(
+      .q-notification__icon
+    ) {
+    --on-color: var(--nicegui-text);
+    color: var(--nicegui-text) !important;
+    background: var(--nicegui-surface) !important;
+  }
+  .q-notification .q-notification__icon {
+    color: var(--bg, currentColor);
+  }
+
+  /* the "bg-color" prop colors the box, not the label above it */
+  .q-field .q-field__control[class*="bg-"] {
+    background-clip: text !important;
+  }
+
+  /* Quasar's default for selected table rows */
+  .q-table__container :is(.q-checkbox__inner--truthy, .q-checkbox__inner--indet).text-grey-8 {
+    color: var(--q-primary) !important;
+  }
+
+  /* the same black or white for checkmarks, thumbs and bubbles which sit on "currentColor" */
+  @supports (color: color(from red xyz-d65 x y z)) {
+    .q-checkbox__svg,
+    .q-message-text-content,
+    .q-radio__check,
+    .q-toggle__inner--truthy .q-toggle__thumb,
+    .q-toggle__thumb .q-icon,
+    .q-slider__text {
+      --y: clamp(0, (0.179 - y) * 1e6, 1);
+      color: color(from currentColor xyz-d65 calc(0.9505 * var(--y)) var(--y) calc(1.089 * var(--y)));
+      fill: currentColor;
+    }
+    .q-btn[class*="bg-"] > .q-focus-helper {
+      --y: clamp(0, (0.179 - y) * 1e6, 1);
+      background: color(from currentColor xyz-d65 calc(0.9505 * var(--y)) var(--y) calc(1.089 * var(--y)));
+    }
+  }
+}

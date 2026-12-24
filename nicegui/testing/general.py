@@ -47,6 +47,7 @@ def prepare_simulation() -> None:
         message_history_length=1000,
         tailwind=True,
         unocss=None,
+        look=None,
         prod_js=True,
         show_welcome_message=False,
         markdown=False,

@@ -4,6 +4,18 @@ from typing import Literal
 
 from ..language import Language
 
+DEFAULT_COLORS = {
+    'primary': '#5898d4',
+    'secondary': '#26a69a',
+    'accent': '#9c27b0',
+    'dark': '#1d1d1d',
+    'dark-page': '#121212',
+    'positive': '#21ba45',
+    'negative': '#c10015',
+    'info': '#31ccec',
+    'warning': '#f2c037',
+}
+
 
 @dataclass(kw_only=True, slots=True)
 class AppConfig:
@@ -40,6 +52,7 @@ class AppConfig:
     cache_control_directives: str = field(init=False)
     tailwind: bool = field(init=False)
     unocss: Literal['mini', 'wind3', 'wind4'] | None = field(init=False)
+    look: Literal['modern'] | None = field(init=False, default=None)
     prod_js: bool = field(init=False)
     show_welcome_message: bool = field(init=False)
     markdown: bool = field(init=False)
@@ -59,6 +72,7 @@ class AppConfig:
                        cache_control_directives: str = 'public, max-age=31536000, immutable, stale-while-revalidate=31536000',
                        tailwind: bool,
                        unocss: Literal['mini', 'wind3', 'wind4'] | None,
+                       look: Literal['modern'] | None,
                        prod_js: bool,
                        show_welcome_message: bool,
                        markdown: bool,
@@ -76,10 +90,18 @@ class AppConfig:
         self.cache_control_directives = cache_control_directives
         self.tailwind = tailwind if unocss is None else False
         self.unocss = unocss
+        self.look = look
         self.prod_js = prod_js
         self.show_welcome_message = show_welcome_message
         self.markdown = markdown
         self._has_run_config = True
+
+    def resolve_colors(self, colors: dict[str, str]) -> dict[str, str]:
+        """Blank out colors which are left at their default if there is a look which brings its own palette."""
+        return {
+            name: '' if self.look and value == DEFAULT_COLORS.get(name) else value
+            for name, value in colors.items()
+        }
 
     @property
     def has_run_config(self) -> bool:

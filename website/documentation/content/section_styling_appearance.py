@@ -205,6 +205,30 @@ def unocss_demo():
     # ui.run(unocss='mini')
 
 
+@doc.demo('Modern look', '''
+    Pass `look='modern'` to `ui.run` to replace Quasar's Material design with a modern look for light and dark mode.
+    It restyles buttons, input fields, cards, tables, tabs, dialogs, menus, notifications and more via CSS only,
+    so the API of all elements stays the same.
+    Tailwind classes, custom CSS, Quasar props and `ui.colors` continue to work.
+
+    You can customize the look with a few CSS variables on the `body` element:
+
+    - `--nicegui-radius: 0.5rem`
+    - `--nicegui-font: ui-sans-serif, system-ui, ...`
+    - `--nicegui-page`, `--nicegui-surface`, `--nicegui-text`, `--nicegui-text-muted`,
+        `--nicegui-border`, `--nicegui-control-border` and `--nicegui-hover` for neutral colors
+    - `--nicegui-shadow` and `--nicegui-shadow-popup`
+
+    *Added in version 4.3.0*
+''')
+def modern_look_demo():
+    ui.button('Save', on_click=lambda: ui.notify('Saved', type='positive'))
+
+    # ui.add_css('body { --nicegui-radius: 1rem }')
+
+    # ui.run(look='modern')
+
+
 doc.intro(element_filter_documentation)
 doc.intro(query_documentation)
 doc.intro(colors_documentation)

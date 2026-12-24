@@ -1,3 +1,4 @@
+from .. import core
 from ..defaults import DEFAULT_PROP, resolve_defaults
 from ..element import Element
 from .mixins.color_elements import QUASAR_COLORS
@@ -35,14 +36,16 @@ class Colors(Element, component='colors.js'):
         :param \*\*custom_colors: Custom color definitions for branding (needs ``ui.colors`` to be called before custom color is ever used, *added in version 2.2.0*)
         """
         super().__init__()
-        self._props['primary'] = primary
-        self._props['secondary'] = secondary
-        self._props['accent'] = accent
-        self._props['dark'] = dark
-        self._props['dark-page'] = dark_page
-        self._props['positive'] = positive
-        self._props['negative'] = negative
-        self._props['info'] = info
-        self._props['warning'] = warning
+        self._props.update(core.app.config.resolve_colors({
+            'primary': primary,
+            'secondary': secondary,
+            'accent': accent,
+            'dark': dark,
+            'dark-page': dark_page,
+            'positive': positive,
+            'negative': negative,
+            'info': info,
+            'warning': warning,
+        }))
         self._props['custom-colors'] = custom_colors
         QUASAR_COLORS.update({name.replace('_', '-') for name in custom_colors})

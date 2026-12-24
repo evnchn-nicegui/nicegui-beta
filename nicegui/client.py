@@ -225,6 +225,7 @@ class Client:
         html_lang = self.page.resolve_language()
         language = html_lang or 'en-US'
         quasar_config = core.app.config.quasar_config
+        quasar_config = {**quasar_config, 'brand': core.app.config.resolve_colors(quasar_config['brand'])}
         if html_lang is None:
             # keep Quasar's lang plugin from adding a lang attribute to the html tag when no language is configured
             quasar_config = {**quasar_config, 'lang': {'noHtmlAttrs': True, **quasar_config.get('lang', {})}}
@@ -254,6 +255,7 @@ class Client:
                 'prefix': prefix,
                 'tailwind': core.app.config.tailwind,
                 'unocss': core.app.config.unocss,
+                'look': core.app.config.look,
                 'headwind_css': HEADWIND_CONTENT if core.app.config.tailwind else '',
                 'prod_js': core.app.config.prod_js,
                 'socket_io_js_query_params': socket_io_js_query_params,
